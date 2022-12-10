@@ -17,23 +17,22 @@ import { SettingsViewModule } from './modules/settings-view/settings-view.module
 import { FormsModule } from '@angular/forms';
 
 @NgModule({
-  declarations: [AppComponent],
-  entryComponents: [],
-  imports: [BrowserModule,
-    IonicModule.forRoot(),
-    AppRoutingModule,
-    MatSliderModule,
-    LedDetailComponentModule,
-    SettingsViewModule,
-    BrowserAnimationsModule,
-    MatButtonModule,
-    HttpClientModule,
-    FormsModule,
-    MatFormFieldModule,
-    MatSelectModule
-  ],
-  exports: [LedDetailComponentModule, SettingsViewModule],
-  providers: [{ provide: RouteReuseStrategy, useClass: IonicRouteStrategy }],
-  bootstrap: [AppComponent],
+    declarations: [AppComponent],
+    imports: [BrowserModule,
+        IonicModule.forRoot(),
+        AppRoutingModule,
+        MatSliderModule,
+        LedDetailComponentModule,
+        SettingsViewModule,
+        BrowserAnimationsModule,
+        MatButtonModule,
+        HttpClientModule,
+        FormsModule,
+        MatFormFieldModule,
+        MatSelectModule
+    ],
+    exports: [LedDetailComponentModule, SettingsViewModule],
+    providers: [{ provide: RouteReuseStrategy, useClass: IonicRouteStrategy }],
+    bootstrap: [AppComponent]
 })
 export class AppModule { }

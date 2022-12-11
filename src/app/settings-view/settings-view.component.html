@@ -9,7 +9,7 @@
         </ion-item>
         <ion-item>
             <ion-select [compareWith]="compareWith" placeholder="Select Device" [(ngModel)]="settings.address"
-                (ionChange)="clickedSave()">
+                (ionChange)="onSave()">
                 <ion-select-option *ngFor="let address of settings.usedAddresses" [value]="address">{{ address }}
                 </ion-select-option>
             </ion-select>
@@ -22,7 +22,7 @@
             ></ion-input>
         </ion-item>
         <div class="save_button">
-            <ion-icon name="save" size="large" (click)="clickedSave()"></ion-icon>
+            <ion-icon name="save" size="large" (click)="onSave()"></ion-icon>
         </div>
         <ion-item lines="inset">
             <ion-title>Device Settings</ion-title>

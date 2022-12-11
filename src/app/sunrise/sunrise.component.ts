@@ -21,21 +21,24 @@ export class SunriseComponent implements OnInit {
     private ledcontrolService: LedcontrolService) { }
 
 
-  
-    async ngOnInit() {
-      console.log("init view comp");
-      await this.localStorage.getSettings().then(
-        res => {
-          this.settings = res
-          this.ledcontrolService.setIpAddress(this.settings.address)
-          this.ledcontrolService.getDeviceSettings().subscribe(res => 
-            {
-              this.sunriseSettings = res.SunriseSettings;
-              this.deviceSettings = res;
-            })
+
+  async ngOnInit() {
+    console.log("init view comp");
+    await this.localStorage.getSettings().then(
+      res => {
+        this.settings = res
+        this.ledcontrolService.setIpAddress(this.settings.address)
+        this.ledcontrolService.getDeviceSettings().subscribe(res => {
+          this.sunriseSettings = res.SunriseSettings;
+          this.deviceSettings = res;
+        },
+          error => {
+            console.log(JSON.stringify(error));
           }
-      );
-    }
+        )
+      }
+    );
+  }
 
 
   async clickedRefresh() {
@@ -49,7 +52,7 @@ export class SunriseComponent implements OnInit {
 
   async clickedSave() {
     console.log(JSON.stringify(this.deviceSettings))
-    this.ledcontrolService.applyDeviceSettings(this.deviceSettings).subscribe(_ => {
+    this.ledcontrolService.applyDeviceSettings(this.deviceSettings!).subscribe(_ => {
       this.ledcontrolService.getDeviceSettings().subscribe(res => {
         this.deviceSettings = res;
         this.sunriseSettings = res.SunriseSettings;

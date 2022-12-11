@@ -42,7 +42,7 @@ export class LedcontrolService {
     }
     return this.http.get<LEDStatusJSON>(url).pipe(
       tap(_ => console.log('fetched led status')),
-      catchError(this.handleError<LEDStatusJSON>('getLedStatus', null))
+      catchError(this.handleError<LEDStatusJSON>('getLedStatus'))
     );
   }
 
@@ -69,7 +69,7 @@ export class LedcontrolService {
     }
     return this.http.get<DeviceSettings>(url).pipe(
       tap(_ => console.log('fetched device settings')),
-      catchError(this.handleError<DeviceSettings>('Get Device Settings', null))
+      catchError(this.handleError<DeviceSettings>('Get Device Settings'))
     );
   }
 

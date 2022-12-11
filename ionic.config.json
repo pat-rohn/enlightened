@@ -1,7 +1,5 @@
 {
-  "name": "Enlighted",
-  "integrations": {
-    "capacitor": {}
-  },
+  "name": "enlighted",
+  "integrations": {},
   "type": "angular"
 }

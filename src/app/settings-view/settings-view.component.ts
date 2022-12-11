@@ -29,11 +29,11 @@ export class SettingsViewComponent implements OnInit {
   }
 
   async clickedSave() {
-    
-    if (this.settings.usedAddresses.findIndex(element => element == this.settings.address)<0){
-      this.settings.usedAddresses.push(this.settings.address)
+
+    if (this.settings!.usedAddresses.findIndex(element => element == this.settings!.address) < 0) {
+      this.settings!.usedAddresses.push(this.settings!.address)
     }
-    this.localStorage.setSettings(this.settings).then(_ => this.clickedRefreshDevice())
+    this.localStorage.setSettings(this.settings!).then(_ => this.clickedRefreshDevice())
   }
 
   async clickedRefreshDevice() {
@@ -46,17 +46,17 @@ export class SettingsViewComponent implements OnInit {
 
   async clickedApplyDeviceSettings() {
     console.log(JSON.stringify(this.deviceSettings))
-    this.ledcontrolService.applyDeviceSettings(this.deviceSettings).subscribe(_ => {
+    this.ledcontrolService.applyDeviceSettings(this.deviceSettings!).subscribe(_ => {
       this.ledcontrolService.getDeviceSettings().subscribe(res => this.deviceSettings = res);
     });
   }
 
-  compareWith(o1, o2) {
+  compareWith(o1: string, o2: string) {
     return o1 && o2 ? o1 === o2 : o1 === o2;
   }
 
-  handleChange(ev) {
-    this.settings.address = ev.target.value;
+  handleChange(ev: any) {
+    this.settings!.address = ev.target.value;
     this.clickedSave();
   }
 

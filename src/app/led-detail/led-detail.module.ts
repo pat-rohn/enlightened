@@ -7,8 +7,7 @@ import { IonicModule } from '@ionic/angular';
 import { LedDetailComponent } from './led-detail.component';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSliderModule } from '@angular/material/slider'; 
+import { MatSelectModule } from '@angular/material/select'; 
 import { MatButtonModule } from '@angular/material/button';
 
 
@@ -19,10 +18,9 @@ import { MatButtonModule } from '@angular/material/button';
         MatFormFieldModule,
         MatInputModule,
         MatSelectModule,
-        MatSliderModule,
         MatButtonModule,
     ],
     declarations: [LedDetailComponent],
-    exports: [LedDetailComponent, MatSliderModule]
+    exports: [LedDetailComponent]
 })
 export class LedDetailComponentModule { }

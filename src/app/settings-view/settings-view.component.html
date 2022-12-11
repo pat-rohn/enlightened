@@ -1,6 +1,8 @@
 <div *ngIf="settings">
     <ion-item>
-        <ion-select [compareWith]="compareWith" placeholder="Select Device" [(ngModel)]="settings.address" >
+        <ion-select [compareWith]="compareWith" placeholder="Select Device" 
+        [(ngModel)]="settings.address" 
+        (ionChange)="clickedSave()">
             <ion-select-option *ngFor="let address of settings.usedAddresses" [value]="address">{{ address }}
             </ion-select-option>
         </ion-select>

@@ -4,9 +4,6 @@ import { LedcontrolService } from '../services/ledcontrol.service';
 import { LEDStatus, LEDStatusJSON, LabeledLedMode, LED_ON, LED_OFF, LED_PULSE, LED_CAMPFIRE, LED_COLORS, LED_SUNRISE, LEDMode } from '../ledstatus';
 import { Settings, DeviceSettings } from '../settings'
 import { LocalstorageService } from '../services/localstorage.service';
-import { MatSliderModule, MatSliderDragEvent } from '@angular/material/slider';
-import { RangeCustomEvent } from '@ionic/angular';
-
 
 @Component({
   selector: 'app-led-detail',

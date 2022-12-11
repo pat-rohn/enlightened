@@ -5,7 +5,6 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { HttpClientModule } from '@angular/common/http';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSliderModule } from '@angular/material/slider';
 import { MatButtonModule } from '@angular/material/button';
 
 import { IonicModule, IonicRouteStrategy } from '@ionic/angular';
@@ -30,8 +29,7 @@ import { SunriseModule } from './sunrise/sunrise.module';
     HttpClientModule,
     FormsModule,
     MatFormFieldModule,
-    MatSelectModule,
-    MatSliderModule
+    MatSelectModule
   ],
   exports: [LedDetailComponentModule, SettingsViewModule, SunriseModule],
   providers: [{ provide: RouteReuseStrategy, useClass: IonicRouteStrategy }],

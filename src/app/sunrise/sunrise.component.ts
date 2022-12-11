@@ -40,6 +40,13 @@ export class SunriseComponent implements OnInit {
     );
   }
 
+  handleRefresh(event: any) {
+    this.clickedRefresh().then(_ => {
+      console.log("handle Refresher complete")
+      event.target.complete()
+    })
+  };
+
 
   async clickedRefresh() {
     this.ledcontrolService.getDeviceSettings().subscribe(res => {

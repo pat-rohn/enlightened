@@ -1,62 +1,63 @@
-<ng-container *ngIf="ledStatus && settings">
-    <ion-item *ngIf="deviceSettings && deviceSettings.SunriseSettings">
-        <ion-label *ngIf="deviceSettings.SunriseSettings.IsActivated" color="warning">Sunrise Alarm is active
-        </ion-label>
-    </ion-item>
-    <div class="refresh_button">
-        <ion-icon name="reload-outline" slot="start" size="large" (click)="onRefresh()"></ion-icon>
-    </div>
+<ion-content>
+    <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)" pullFactor="0.5" pullMin="100" pullMax="200">
+        <ion-refresher-content></ion-refresher-content>
+    </ion-refresher>
+    <div *ngIf="ledStatus && settings">
+        <ion-item *ngIf="deviceSettings && deviceSettings.SunriseSettings">
+            <ion-label *ngIf="deviceSettings.SunriseSettings.IsActivated" color="warning">Sunrise Alarm is active
+            </ion-label>
+        </ion-item>
+        <ion-range class="slider_brightness" (ionKnobMoveEnd)="onSliderChange($event)"
+            [(ngModel)]="ledStatus.brightness" [pinFormatter]="pinFormatter" [pin]="true">
+            <ion-icon slot="start" name="snow-outline"></ion-icon>
+            <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        </ion-range>
 
-    <ion-range class="slider_brightness" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.brightness"
-        [pinFormatter]="pinFormatter" [pin]="true">
-        <ion-icon slot="start" name="snow-outline"></ion-icon>
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
-    </ion-range>
+        <ion-range class="slider_red" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.red"
+            [pinFormatter]="pinFormatter" [pin]="true">
+            <ion-icon slot="start" name="snow-outline"></ion-icon>
+            <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        </ion-range>
 
-    <ion-range class="slider_red" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.red"
-        [pinFormatter]="pinFormatter" [pin]="true">
-        <ion-icon slot="start" name="snow-outline"></ion-icon>
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
-    </ion-range>
+        <ion-range class="slider_green" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.green"
+            [pinFormatter]="pinFormatter" [pin]="true">
+            <ion-icon slot="start" name="snow-outline"></ion-icon>
+            <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        </ion-range>
 
-    <ion-range class="slider_green" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.green"
-        [pinFormatter]="pinFormatter" [pin]="true">
-        <ion-icon slot="start" name="snow-outline"></ion-icon>
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
-    </ion-range>
+        <ion-range class="slider_blue" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.blue"
+            [pinFormatter]="pinFormatter" [pin]="true">
+            <ion-icon slot="start" name="snow-outline"></ion-icon>
+            <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        </ion-range>
 
-    <ion-range class="slider_blue" (ionKnobMoveEnd)="onSliderChange($event)" [(ngModel)]="ledStatus.blue"
-        [pinFormatter]="pinFormatter" [pin]="true">
-        <ion-icon slot="start" name="snow-outline"></ion-icon>
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
-    </ion-range>
-
-    <div>
-        <mat-form-field appearance="fill">
-            <mat-label>Mode</mat-label>
-            <mat-select (selectionChange)="onSelectChange($event.value)" [(ngModel)]="ledStatus.mode"
-                [compareWith]="compareFn">
-                <mat-option *ngFor="let mode of ledModes" [value]="mode">
-                    {{mode.id}} {{mode.label}}
-                </mat-option>
-            </mat-select>
-        </mat-form-field>
-        <br>
-
-    </div>
-    <hr>
-    <div>
-        <ion-icon name="power" size="large" (click)="onPower()"></ion-icon>
-        <div *ngIf="ledStatus.mode.id==0">
-            <!-- on -->
-            <ion-button slot="end" color="secondary" (click)="onChangeColor()">Change color</ion-button>
+        <div>
+            <mat-form-field appearance="fill">
+                <mat-label>Mode</mat-label>
+                <mat-select (selectionChange)="onSelectChange($event.value)" [(ngModel)]="ledStatus.mode"
+                    [compareWith]="compareFn">
+                    <mat-option *ngFor="let mode of ledModes" [value]="mode">
+                        {{mode.id}} {{mode.label}}
+                    </mat-option>
+                </mat-select>
+            </mat-form-field>
+            <br>
 
         </div>
+        <hr>
+        <div>
+            <ion-icon name="power" size="large" (click)="onPower()"></ion-icon>
+            <div *ngIf="ledStatus.mode.id==0">
+                <!-- on -->
+                <ion-button slot="end" color="secondary" (click)="onChangeColor()">Change color</ion-button>
+
+            </div>
+        </div>
+
+        <ion-item>
+            <ion-label color="medium">{{ledStatus.message}}</ion-label>
+        </ion-item>
+
+
     </div>
-
-    <ion-item>
-        <ion-label color="medium">{{ledStatus.message}}</ion-label>
-    </ion-item>
-
-
-</ng-container>
+</ion-content>

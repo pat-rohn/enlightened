@@ -29,12 +29,20 @@ export class SettingsViewComponent implements OnInit {
   }
 
   async clickedSave() {
-
+    console.log("Save address " + this.settings!.address)
     if (this.settings!.usedAddresses.findIndex(element => element == this.settings!.address) < 0) {
       this.settings!.usedAddresses.push(this.settings!.address)
     }
     this.localStorage.setSettings(this.settings!).then(_ => this.clickedRefreshDevice())
+    this.ledcontrolService.setIpAddress(this.settings!.address)
   }
+
+  handleRefresh(event: any) {
+    this.clickedRefreshDevice().then(_ => {
+      console.log("handle Refresher complete")
+      event.target.complete()
+    })
+  };
 
   async clickedRefreshDevice() {
     this.ledcontrolService.getDeviceSettings().subscribe(res => {
@@ -49,6 +57,28 @@ export class SettingsViewComponent implements OnInit {
     this.ledcontrolService.applyDeviceSettings(this.deviceSettings!).subscribe(_ => {
       this.ledcontrolService.getDeviceSettings().subscribe(res => this.deviceSettings = res);
     });
+  }
+
+  newDevice(event: any) {
+    let deviceAddress = event.target.value as string
+    if (deviceAddress.length > 0) {
+      console.log("Add new device: " + event.target.value)
+      this.ledcontrolService.setIpAddress(deviceAddress)
+      this.ledcontrolService.getDeviceSettings().subscribe({
+        next: (res) => {
+          if (res != null) {
+            console.log("Succesful connected to " + res.SensorID)
+            this.settings!.address = event.target.value
+          } else { // todo improve
+            console.error('Failed to connect to : ' + deviceAddress)
+          }
+        },
+        error: (error) => {
+          console.error('Failed to connect to : ' + deviceAddress + ' ' + error)
+          throw error
+        }
+      });
+    }
   }
 
   compareWith(o1: string, o2: string) {

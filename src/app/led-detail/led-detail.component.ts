@@ -52,7 +52,6 @@ export class LedDetailComponent implements OnInit {
             console.error('Observer got an error: ' + error)
           },
           complete: () => {
-            console.log('Got Complete ')
           }
         }
       )
@@ -70,7 +69,7 @@ export class LedDetailComponent implements OnInit {
   onSliderChange(ev: Event) {
     this.onSave();
   }
- 
+
 
   onSelectChange(value: LabeledLedMode): void {
     console.log("ion change");
@@ -109,33 +108,42 @@ export class LedDetailComponent implements OnInit {
     }
   }
 
-  onRefresh() {
+  handleRefresh(event: any) {
+    this.onRefresh().then(_ =>{
+      console.log("handle Refresher complete")
+      event.target.complete()
+    }
+    )
+  };
+
+  async onRefresh() {
     this.ledcontrolService.getLedStatus()
       .subscribe(
         {
-            next: (ledstatus) => {
-              console.log('Observer got a next value: ' + ledstatus),
+          next: (ledstatus) => {
+            console.log('Observer got a next value: ' + JSON.stringify(ledstatus)),
               this.applyLEDStatus(ledstatus)
-            },
-            error: (error) => {
-              console.error('Observer got an error: ' + error)
-              this.ledStatus = {
-                red:0,
-                green:0,
-                blue:0,
-                brightness:0,
-                message:"No connection",
-                mode:LED_OFF
-              }
-            },
-            complete: () => {
-              console.log('Got Complete ')
+          },
+          error: (error) => {
+            console.error('Observer got an error: ' + error)
+            this.ledStatus = {
+              red: 0,
+              green: 0,
+              blue: 0,
+              brightness: 0,
+              message: "No connection",
+              mode: LED_OFF
             }
+          },
+          complete: () => {
+            console.log('onRefresh Complete ')
+
+            console.log("Refresh:" + this.ledStatus!.message);
+            console.log("Brightness:" + this.ledStatus!.brightness);
+            console.log("Mode:" + this.ledStatus!.mode.label);
+          }
         }
       );
-    console.log("Refresh:" + this.ledStatus!.message);
-    console.log("Brightness:" + this.ledStatus!.brightness);
-    console.log("Mode:" + this.ledStatus!.mode.label);
   }
 
   onChangeColor() {

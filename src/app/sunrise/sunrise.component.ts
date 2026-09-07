@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { DeviceSettings, SunriseSettings, Settings } from '../settings'
 import { LocalstorageService } from '../services/localstorage.service'
 import { LedcontrolService } from '../services/ledcontrol.service';
+import { AlertController } from '@ionic/angular';
 
 
 @Component({
@@ -24,6 +25,7 @@ export class SunriseComponent implements OnInit {
   constructor(
     private localStorage: LocalstorageService,
     private ledcontrolService: LedcontrolService,
+    private alertController: AlertController,
     private cdr: ChangeDetectorRef) {
     }
 
@@ -58,9 +60,8 @@ export class SunriseComponent implements OnInit {
 
 
   async clickedRefresh() {
-    if (this.hasUnsavedChanges()) {
-      const ok = confirm('You have unsaved changes. Refresh will discard them. Continue?');
-      if (!ok) return;
+    if (this.hasUnsavedChanges() && !await this.confirmDiscard()) {
+      return;
     }
 
     this.enableSave = false;
@@ -114,12 +115,32 @@ export class SunriseComponent implements OnInit {
         this.snapshotSavedSunrise();
       }
 
+      this.ledcontrolService.presentToast('Alarm saved to the device.', 2000);
     } catch (e) {
       console.error(e);
     }
 
     this.enableSave = true;
     this.cdr.markForCheck();
+  }
+
+  // The browser's confirm() blocks the whole webview and looks nothing like
+  // the rest of the app -- and the settings screen already used Ionic alerts
+  // for the same kind of question.
+  private confirmDiscard(): Promise<boolean> {
+    return new Promise(async (resolve) => {
+      const alert = await this.alertController.create({
+        header: 'Discard unsaved changes?',
+        message: 'The alarm times you changed have not been sent to the device yet.',
+        buttons: [
+          { text: 'Keep editing', role: 'cancel', handler: () => resolve(false) },
+          { text: 'Discard', role: 'destructive', handler: () => resolve(true) },
+        ],
+      });
+      // Dismissing by backdrop or hardware back runs no handler.
+      alert.onDidDismiss().then(() => resolve(false));
+      await alert.present();
+    });
   }
 
   private snapshotSavedSunrise() {

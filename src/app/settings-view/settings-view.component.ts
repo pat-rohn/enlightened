@@ -24,6 +24,9 @@ export class SettingsViewComponent implements OnInit {
   // spinner on the button that is actually working rather than hiding the
   // whole row. Phase 1 folds this into the device store.
   busyAction: 'apply' | 'restart' | 'refresh' | null = null;
+  // Validation messages by field key, rendered under the offending field.
+  // Refusing a save with only a console.error meant the button looked broken.
+  fieldErrors: Partial<Record<keyof DeviceSettings, string>> = {};
   // Firmware version of the connected device; '' means old firmware (no /api/version).
   firmwareVersion = '';
 
@@ -148,16 +151,20 @@ export class SettingsViewComponent implements OnInit {
     console.log("Disable Save");
     this.enableSave = false;
     this.busyAction = 'apply';
+    this.fieldErrors = {};
+
     if (this.deviceConfig?.ServerAddress && !this.isValidUrl(this.deviceConfig.ServerAddress)) {
-      console.error('Invalid ServerAddress URL: ' + this.deviceConfig.ServerAddress);
-      this.enableSave = true;
-      this.busyAction = null;
-      return;
+      this.fieldErrors.ServerAddress = 'Enter a full address starting with http:// or https://';
     }
     if (this.deviceConfig?.Button2GetURL && !this.isValidUrl(this.deviceConfig.Button2GetURL)) {
-      console.error('Invalid Button2GetURL: ' + this.deviceConfig.Button2GetURL);
+      this.fieldErrors.Button2GetURL = 'Enter a full address starting with http:// or https://';
+    }
+    if (Object.keys(this.fieldErrors).length > 0) {
       this.enableSave = true;
       this.busyAction = null;
+      this.ledcontrolService.presentToast(
+        'Nothing was sent: check the highlighted fields.', 3000);
+      this.cdr.markForCheck();
       return;
     }
     const apiToken = this.deviceConfig!.ApiToken;
@@ -173,6 +180,9 @@ export class SettingsViewComponent implements OnInit {
       if (res != null) {
         this.deviceConfig = res;
       }
+      // Applying settings changes nothing the user can see, so unlike a colour
+      // change it has to be confirmed in words.
+      this.ledcontrolService.presentToast('Settings applied to the device.', 2000);
     } catch (err) {
       console.error(err);
     }

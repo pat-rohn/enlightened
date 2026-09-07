@@ -30,8 +30,10 @@ export class LedDetailComponent implements OnInit, OnDestroy {
   // Reactive state. Signal writes schedule change detection on their own, so a
   // device reply that lands outside Angular's zone (CapacitorHttp) refreshes the
   // view without any NgZone.run()/detectChanges() plumbing.
+  // `message` carries the device's own reply ("Success", or a refusal). It is
+  // deliberately not used for connection state -- app-device-status owns that.
   readonly ledStatus = signal<LEDStatus>({
-    red: 0, green: 0, blue: 0, brightness: 35, mode: LED_OFF, message: 'Not Connected',
+    red: 0, green: 0, blue: 0, brightness: 35, mode: LED_OFF, message: '',
   });
   readonly deviceSettings = signal<DeviceSettings | undefined>(undefined);
   readonly settings = signal<Settings | undefined>(undefined);
@@ -178,8 +180,11 @@ export class LedDetailComponent implements OnInit, OnDestroy {
       const led = await firstValueFrom(this.ledcontrolService.getLedStatus());
       if (led != null) this.applyLEDStatus(led);
     } catch (err) {
+      // Don't overwrite the status here. The connection row already reports an
+      // unreachable device, so writing "No connection" into the device's own
+      // message line said it twice -- and zeroing the channels threw away the
+      // last known colour, which is the more useful thing to keep on screen.
       console.error('Refresh failed: ' + err);
-      this.ledStatus.set({ red: 0, green: 0, blue: 0, brightness: 0, message: 'No connection', mode: LED_OFF });
     }
   }
 

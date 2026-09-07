@@ -77,6 +77,12 @@
             text-right
           ></ion-input>
         </ion-item>
+        <ion-note
+          *ngIf="isFieldVisible(field) && fieldErrors[field.key]"
+          color="danger"
+          class="field-error"
+          >{{ fieldErrors[field.key] }}</ion-note
+        >
       </ng-container>
       <div class="action-bar">
         <ion-button [disabled]="!enableSave" (click)="clickedApplyDeviceConfig()">

@@ -6,7 +6,7 @@ import { of, throwError } from 'rxjs';
 import { SettingsViewComponent } from './settings-view.component';
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { LocalstorageService } from '../services/localstorage.service';
-import { Device } from '../settings';
+import { Device, DeviceSettings } from '../settings';
 
 describe('SettingsViewComponent', () => {
   let component: SettingsViewComponent;
@@ -19,7 +19,7 @@ describe('SettingsViewComponent', () => {
   beforeEach(() => {
     ledSvc = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', [
       'getDeviceSettings', 'applyDeviceSettings', 'restartDevice', 'setDevice',
-      'getFirmwareVersion',
+      'getFirmwareVersion', 'presentToast',
     ]);
     ledSvc.getDeviceSettings.and.returnValue(of({ SensorID: 'test' } as any));
     ledSvc.getFirmwareVersion.and.returnValue(Promise.resolve(''));
@@ -113,6 +113,66 @@ describe('SettingsViewComponent', () => {
     expect(current.ApiToken).toBe('secret-token');
     expect(component.settings.CurrentDevice.ApiToken).toBe('secret-token');
     expect(storageSvc.writeSettings).toHaveBeenCalled();
+    expect(component.enableSave).toBeTrue();
+  });
+
+  // --- Validation feedback -----------------------------------------------
+  // A refused save used to console.error and re-enable the button, so from
+  // the outside pressing Apply simply did nothing.
+
+  it('reports an invalid server address on the field and sends nothing', async () => {
+    component.deviceConfig = { ServerAddress: 'not-a-url' } as unknown as DeviceSettings;
+
+    await component.clickedApplyDeviceConfig();
+
+    expect(component.fieldErrors.ServerAddress).toBeDefined();
+    expect(ledSvc.applyDeviceSettings).not.toHaveBeenCalled();
+    expect(ledSvc.presentToast).toHaveBeenCalled();
+    // The form has to stay usable so the value can be corrected.
+    expect(component.enableSave).toBeTrue();
+    expect(component.busyAction).toBeNull();
+  });
+
+  it('reports an invalid button URL the same way', async () => {
+    component.deviceConfig = { Button2GetURL: 'ftp://nope' } as unknown as DeviceSettings;
+
+    await component.clickedApplyDeviceConfig();
+
+    expect(component.fieldErrors.Button2GetURL).toBeDefined();
+    expect(ledSvc.applyDeviceSettings).not.toHaveBeenCalled();
+  });
+
+  it('clears stale field errors on the next attempt', async () => {
+    component.deviceConfig = { ServerAddress: 'not-a-url' } as unknown as DeviceSettings;
+    await component.clickedApplyDeviceConfig();
+    expect(component.fieldErrors.ServerAddress).toBeDefined();
+
+    component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
+    ledSvc.applyDeviceSettings.and.returnValue(of({}));
+    await component.clickedApplyDeviceConfig();
+
+    expect(component.fieldErrors.ServerAddress).toBeUndefined();
+    expect(ledSvc.applyDeviceSettings).toHaveBeenCalled();
+  });
+
+  // Applying settings changes nothing visible on the device, so success has to
+  // be stated rather than inferred.
+  it('confirms a successful apply', async () => {
+    component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
+    ledSvc.applyDeviceSettings.and.returnValue(of({}));
+
+    await component.clickedApplyDeviceConfig();
+
+    expect(ledSvc.presentToast).toHaveBeenCalledWith('Settings applied to the device.', 2000);
+  });
+
+  it('does not claim success when the device refused the write', async () => {
+    component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
+    ledSvc.applyDeviceSettings.and.returnValue(throwError(() => ({ status: 400 })));
+
+    await component.clickedApplyDeviceConfig();
+
+    expect(ledSvc.presentToast).not.toHaveBeenCalled();
     expect(component.enableSave).toBeTrue();
   });
 });

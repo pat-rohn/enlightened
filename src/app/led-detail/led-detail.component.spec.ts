@@ -5,6 +5,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { LedDetailComponent } from './led-detail.component';
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { LocalstorageService } from '../services/localstorage.service';
+import { LED_CAMPFIRE, LED_OFF, LIGHT_SECOND, LIGHT_THIRD } from '../ledstatus';
 
 describe('LedDetailComponent', () => {
   let component: LedDetailComponent;
@@ -88,5 +89,70 @@ describe('LedDetailComponent', () => {
     tick(300);                       // request 2 must still be attempted
 
     expect(ledSvc.saveStatus).toHaveBeenCalledTimes(2);
+  }));
+
+  // --- Mode and level selection -------------------------------------------
+  // These cover the two selects independently of the UI toolkit rendering
+  // them, so swapping mat-select for ion-select cannot change behaviour
+  // unnoticed. Both are driven by the template's (selectionChange)/(ionChange)
+  // handler and its [compareWith] predicate.
+
+  it('applies the picked mode and saves it', fakeAsync(() => {
+    component.ngOnInit();
+    tick(300);
+    ledSvc.saveStatus.calls.reset();
+
+    component.onSelectChange(LED_CAMPFIRE);
+    tick(300);
+
+    expect(component.ledStatus().mode).toEqual(LED_CAMPFIRE);
+    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(1);
+    expect(ledSvc.saveStatus.calls.mostRecent().args[0].Mode).toBe(LED_CAMPFIRE.id);
+  }));
+
+  // The selects bind to object values, so equality has to go through
+  // compareWith — reference equality would leave the control blank after a
+  // refresh rebuilt the status object.
+  it('compares modes and levels by id, not by reference', () => {
+    expect(component.compareFn({ ...LED_OFF }, LED_OFF)).toBeTrue();
+    expect(component.compareFn(LED_CAMPFIRE, LED_OFF)).toBeFalse();
+    expect(component.compareLevelFn({ ...LIGHT_SECOND }, LIGHT_SECOND)).toBeTrue();
+    expect(component.compareLevelFn(LIGHT_THIRD, LIGHT_SECOND)).toBeFalse();
+  });
+
+  // Picking a light level loads that level's stored colour into the sliders
+  // and pushes it to the device, so the strip previews the preset being edited.
+  it('loads the stored colour of the selected light level', fakeAsync(() => {
+    component.ngOnInit();
+    tick(300);
+    ledSvc.saveStatus.calls.reset();
+    component.deviceSettings.set({
+      LightLow: { Red: 1, Green: 2, Blue: 3 },
+      LightMedium: { Red: 10, Green: 20, Blue: 30 },
+      LightHigh: { Red: 100, Green: 200, Blue: 250 },
+    } as any);
+
+    component.onSelectLevel(LIGHT_SECOND);
+    tick(300);
+
+    expect(component.ledStatus().red).toBe(10);
+    expect(component.ledStatus().green).toBe(20);
+    expect(component.ledStatus().blue).toBe(30);
+    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(1);
+  }));
+
+  // Without loaded device settings there is no level to read, so the handler
+  // must leave the current colour alone instead of writing zeros.
+  it('ignores a level pick before device settings have loaded', fakeAsync(() => {
+    component.ngOnInit();
+    tick(300);
+    ledSvc.saveStatus.calls.reset();
+    component.ledStatus.set({ ...component.ledStatus(), red: 42 });
+
+    component.onSelectLevel(LIGHT_SECOND);
+    tick(300);
+
+    expect(component.ledStatus().red).toBe(42);
+    expect(ledSvc.saveStatus).not.toHaveBeenCalled();
   }));
 });

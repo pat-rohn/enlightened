@@ -17,6 +17,8 @@
     </ion-toolbar>
   </ion-header>
 
+  <app-device-status (retry)="led.onRefresh()"></app-device-status>
+
   <app-led-detail #led></app-led-detail>
 
 </ion-content>

@@ -17,5 +17,7 @@
     </ion-toolbar>
   </ion-header>
 
+  <app-device-status (retry)="sunrise.clickedRefresh()"></app-device-status>
+
   <app-sunrise #sunrise></app-sunrise>
 </ion-content>

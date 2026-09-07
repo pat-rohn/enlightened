@@ -1,0 +1,31 @@
+<ion-item lines="full" class="device-status">
+  <ion-icon
+    slot="start"
+    [name]="icon()"
+    [color]="color()"
+    aria-hidden="true"
+  ></ion-icon>
+
+  <ion-label>
+    <h2>{{ name() || 'No device' }}</h2>
+    <p>
+      <span [class]="'state state--' + connection()">{{ label() }}</span>
+      <ng-container *ngIf="address()"> · {{ address() }}</ng-container>
+      <ng-container *ngIf="lastSeenText() && connection() !== 'online'">
+        · last answered {{ lastSeenText() }}
+      </ng-container>
+    </p>
+    <p *ngIf="hint()" class="hint">{{ hint() }}</p>
+  </ion-label>
+
+  <ion-button
+    slot="end"
+    fill="clear"
+    size="small"
+    aria-label="Try to reach the device again"
+    [disabled]="!canRetry()"
+    (click)="retry.emit()"
+  >
+    <ion-icon slot="icon-only" name="refresh"></ion-icon>
+  </ion-button>
+</ion-item>

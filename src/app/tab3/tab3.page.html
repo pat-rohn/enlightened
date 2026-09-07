@@ -17,5 +17,7 @@
     </ion-toolbar>
   </ion-header>
 
+  <app-device-status (retry)="view.clickedRefreshDevice()"></app-device-status>
+
   <app-settings-view #view></app-settings-view>
 </ion-content>

@@ -6,10 +6,12 @@ import { Tab3Page } from './tab3.page';
 import { SettingsViewModule } from '../settings-view/settings-view.module'
 
 import { Tab3PageRoutingModule } from './tab3-routing.module';
+import { CoreModule } from '../core/core.module';
 
 @NgModule({
   imports: [
     IonicModule,
+    CoreModule,
     CommonModule,
     FormsModule,
     SettingsViewModule,

@@ -8,6 +8,7 @@ import { DEFAULT_LED_STATUS } from '../ledstatus-mockup';
 import { ToastController } from '@ionic/angular';
 import { DeviceSettings, Device } from '../settings';
 import { DeviceError, classifyDeviceError, describeDeviceError } from '../core/device-error';
+import { DeviceStore } from '../core/device.store';
 
 
 @Injectable({
@@ -25,7 +26,10 @@ export class LedcontrolService {
   private useRawJson = false;
   private versionProbe: Promise<string> = Promise.resolve('');
 
-  constructor(private http: HttpClient, public toastController: ToastController) {
+  constructor(
+    private http: HttpClient,
+    public toastController: ToastController,
+    private deviceStore: DeviceStore) {
     this.ledStatus = DEFAULT_LED_STATUS;
     console.log('led message ' + this.ledStatus.message);
   }
@@ -33,7 +37,18 @@ export class LedcontrolService {
   public setDevice(currentDevice: Device) {
     this.currentDevice = currentDevice;
     console.log('ledcontrol:set device' + JSON.stringify(this.currentDevice));
+    this.deviceStore.setDevice(currentDevice);
     this.versionProbe = this.probeFirmwareVersion();
+  }
+
+  // Every device request runs through here, so one place records that the
+  // device answered (or did not) for the status indicator to read.
+  private track<T>(operation: string, request: Observable<T>): Observable<T> {
+    this.deviceStore.markConnecting();
+    return request.pipe(
+      tap(() => this.deviceStore.markOnline()),
+      catchError(this.handleError<T>(operation)),
+    );
   }
 
   // Resolves to the firmware version of the current device ('' for old firmware).
@@ -62,6 +77,7 @@ export class LedcontrolService {
         this.firmwareVersion = version.trim();
         this.firmwareDate = new Date(+match[1], +match[2] - 1, +match[3]);
         this.useRawJson = true;
+        this.deviceStore.setFirmware(this.firmwareVersion);
         console.log('firmware ' + this.firmwareVersion + ' — using raw JSON requests');
         return this.firmwareVersion;
       })
@@ -99,10 +115,9 @@ export class LedcontrolService {
   getLedStatus(): Observable<LEDStatusJSON> {
     const url = "http://" + this.currentDevice?.Address + "/api/led";
     console.log('get led status from:' + url);
-    return this.http.get<LEDStatusJSON>(url, this.requestOptions()).pipe(
+    return this.track('getLedStatus', this.http.get<LEDStatusJSON>(url, this.requestOptions()).pipe(
       tap(_ => console.log('fetched led status')),
-      catchError(this.handleError<LEDStatusJSON>('getLedStatus'))
-    );
+    ));
   }
 
   saveStatus(ledstatus: LEDStatusJSON): Observable<any> {
@@ -114,22 +129,20 @@ export class LedcontrolService {
       "," + ledstatus.Green +
       "," + ledstatus.Blue +
       "]")
-    return this.http.post(url, ledstatus, this.requestOptions(undefined, this.writeContentType)).pipe(
+    return this.track('saveStatus', this.http.post(url, ledstatus, this.requestOptions(undefined, this.writeContentType)).pipe(
       timeout(3000),
       tap(_ => console.log(`updated led ` + ledstatus.Message)),
-      catchError(this.handleError<any>('saveStatus'))
-    );
+    ));
   }
 
   pressButton(nr: string): Observable<any> {
     const url = "http://" + this.currentDevice?.Address + "/api/button" + nr
     console.log('Button:' + nr + 'pressed');
 
-    return this.http.get<any>(url, this.requestOptions()).pipe(
+    return this.track('pressButton' + nr, this.http.get<any>(url, this.requestOptions()).pipe(
       timeout(3000),
       tap(_ => console.log(`updated led `)),
-      catchError(this.handleError<any>('pressButton' + nr))
-    );
+    ));
   }
 
 
@@ -139,34 +152,38 @@ export class LedcontrolService {
       url = "http://" + device.Address + "/api/config";
     }
     console.log('get device settings from:' + url);
-    return this.http.get<DeviceSettings>(url, this.requestOptions(device)).pipe(
+    // A probe of some *other* address (adding a device) must not overwrite the
+    // selected device's status, so only the current-device path is tracked.
+    const request = this.http.get<DeviceSettings>(url, this.requestOptions(device)).pipe(
       timeout(2000),
       tap(_ => console.log('fetched device settings')),
-      catchError(this.handleError<DeviceSettings>('Get Device Settings'))
     );
+    return device != null
+      ? request.pipe(catchError(this.handleError<DeviceSettings>('Get Device Settings')))
+      : this.track('Get Device Settings', request);
   }
 
   getTime(): Observable<string> {
     const url = "http://" + this.currentDevice?.Address + "/api/time";
     console.log('get time from:' + url);
-    return this.http.get(url, { ...this.requestOptions(), responseType: 'text' }).pipe(
+    return this.track('Get Time', this.http.get(url, { ...this.requestOptions(), responseType: 'text' }).pipe(
       timeout(1000),
-      tap(_ => console.log('fetched device settings')),
-      catchError(this.handleError<string>('Get Time')));
+      tap(_ => console.log('fetched device time')),
+    ));
   }
 
   applyDeviceSettings(deviceSettings: DeviceSettings): Observable<any> {
     const url = "http://" + this.currentDevice?.Address + "/api/config"
     console.log('set device settings to :' + url);
     console.log(`Apply: ` + JSON.stringify(deviceSettings))
-    return this.http.put(url, deviceSettings, this.requestOptions(undefined, this.writeContentType)).pipe(
-      catchError(this.handleError<any>('Apply Device Settings'))
-    );
+    return this.track('Apply Device Settings', this.http.put(url, deviceSettings, this.requestOptions(undefined, this.writeContentType)));
   }
 
   restartDevice(): Observable<any> {
     const url = "http://" + this.currentDevice?.Address + "/restart"
     console.log('restart:' + url);
+    // A restart kills the request mid-flight by design, so a failure here is
+    // not evidence the device is unreachable -- do not let it set that status.
     return this.http.get(url, this.requestOptions()).pipe(
       timeout(3000),
       catchError(this.handleError<any>('Restart'))
@@ -178,14 +195,9 @@ export class LedcontrolService {
     const url = "http://" + this.currentDevice?.Address + "/api/config"
     console.log('set device settings to :' + url);
     console.log(`Apply: ` + JSON.stringify(deviceSettings))
-    return this.http.put(url, deviceSettings, this.requestOptions(undefined, this.writeContentType)).pipe(
-      catchError(this.handleError<any>('Apply Device Settings'))
-    );
+    return this.track('Apply Device Settings', this.http.put(url, deviceSettings, this.requestOptions(undefined, this.writeContentType)));
   }
 
-
-  // The last classified failure, for a status indicator to read.
-  lastError?: DeviceError;
 
   // Toasts the failure in words a user can act on, then rethrows so callers
   // see an error instead of a bogus `undefined` success emission.
@@ -197,7 +209,7 @@ export class LedcontrolService {
   private handleError<T>(operation = 'operation') {
     return (error: unknown): Observable<T> => {
       const classified = classifyDeviceError(error, operation, this.currentDevice?.Name);
-      this.lastError = classified;
+      this.deviceStore.markFailed(classified);
       console.error(`${operation} failed (${classified.kind})`, error);
       this.presentDeviceError(classified);
       return throwError(() => error);
@@ -205,10 +217,12 @@ export class LedcontrolService {
   }
 
   private presentDeviceError(error: DeviceError) {
-    // Every kind still toasts. Once a persistent status indicator reports
-    // reachability continuously, the 'unreachable' case should stop toasting
-    // there rather than here -- suppressing it now would leave the most common
-    // failure with no feedback at all.
+    // The status indicator reports reachability continuously and every screen
+    // shows it, so toasting each failed request as well would mean three
+    // toasts for one refresh saying what the header already says.
+    if (error.kind === 'unreachable') {
+      return;
+    }
     this.presentToast(describeDeviceError(error), error.kind === 'rejected' ? 5000 : 3500);
   }
 

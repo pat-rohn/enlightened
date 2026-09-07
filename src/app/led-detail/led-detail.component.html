@@ -30,19 +30,19 @@
       </ion-button>
     </div>
     <div *ngIf="deviceSettings() && !deviceSettings()!.SunriseSettings.IsActivated">
-      <mat-form-field appearance="fill">
-        <mat-label>Mode</mat-label>
-        <mat-select
-          (selectionChange)="onSelectChange($event.value)"
+      <ion-item>
+        <ion-select
+          label="Mode"
+          interface="popover"
           [ngModel]="ledStatus().mode"
           [compareWith]="compareFn"
+          (ionChange)="onSelectChange($event.detail.value)"
         >
-          <mat-option *ngFor="let mode of ledModes" [value]="mode">
-            {{ mode.id }} {{ mode.label }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-      <br />
+          <ion-select-option *ngFor="let mode of ledModes" [value]="mode">
+            {{ mode.label }}
+          </ion-select-option>
+        </ion-select>
+      </ion-item>
     </div>
 
     <div *ngIf="deviceSettings()?.SunriseSettings">
@@ -106,18 +106,19 @@
           <ion-checkbox [(ngModel)]="activeLevelConfiguration"></ion-checkbox>
         </ion-item>
         <div *ngIf="activeLevelConfiguration">
-          <mat-form-field appearance="fill">
-            <mat-label>Light Level</mat-label>
-            <mat-select
+          <ion-item>
+            <ion-select
+              label="Light Level"
+              interface="popover"
               [(ngModel)]="selectedLevel"
-              (selectionChange)="onSelectLevel($event.value)"
               [compareWith]="compareLevelFn"
+              (ionChange)="onSelectLevel($event.detail.value)"
             >
-              <mat-option *ngFor="let level of lightLevels" [value]="level">
-                {{ level.id }} {{ level.label }}
-              </mat-option>
-            </mat-select>
-          </mat-form-field>
+              <ion-select-option *ngFor="let level of lightLevels" [value]="level">
+                {{ level.label }}
+              </ion-select-option>
+            </ion-select>
+          </ion-item>
         </div>
 
         <br />

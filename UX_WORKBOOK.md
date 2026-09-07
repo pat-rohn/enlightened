@@ -540,7 +540,11 @@ Each phase is independently shippable and ends with a verifiable outcome.
 Ordering follows the scope priorities: alarm first, configuration second,
 light control third.
 
-### Phase 0 — Foundations (no intentional visual change)
+### Phase 0 — Foundations (no intentional visual change) ✅ Implemented
+
+> Landed in `6e5a9ce` (Material and CDN removal) and `2fac58c` (action
+> buttons, list headers, refresher, accessible names), with `30f7f31`
+> pinning the select behaviour first.
 
 **Goal:** stop fighting the toolkit, so later phases are edits and not
 rewrites.
@@ -553,7 +557,9 @@ App work:
   prebuilt theme from both `styles` arrays in [angular.json](angular.json)
   `[U36, U16]`.
 - Remove both Google Fonts `<link>`s and the `mat-typography` body class, which
-  exist only for Material; set a real document title `[U35, U37]`.
+  exist only for Material; set a real document title `[U35, U37]`. No bundled
+  font replaces them: Ionic's default stack resolves to the platform font,
+  which on Android is already Roboto, so shipping a copy would be dead weight.
 - Add `aria-label` (and a visible label where there is room) to every
   icon-only control `[U38]`.
 - Introduce one shared action-bar/save-button pattern — real `ion-button`s with
@@ -567,14 +573,20 @@ Firmware work: none.
 
 Done when:
 
-- [ ] Cold start with no internet route renders with the intended typography
-      and no failed asset requests.
-- [ ] No `@angular/material` import remains in `src/`.
-- [ ] Every interactive control has an accessible name.
-- [ ] Pull-to-refresh works on all three tabs, and the Ionic
+- [x] Cold start with no internet route renders with the intended typography
+      and no failed asset requests. *(Built `www/index.html` contains no
+      external reference; ionicons were already bundled locally.)*
+- [x] No `@angular/material` import remains in `src/`. *(Packages uninstalled
+      too, along with `@angular/cdk` and `@angular/animations`.)*
+- [x] Every interactive control has an accessible name.
+- [x] Pull-to-refresh works on all three tabs, and the Ionic
       `must be used inside ion-content` error is gone from the test log.
-- [ ] Dark mode shows no light-themed control.
-- [ ] `ng lint` has no new warnings and `ng test` stays green.
+      *(Error gone; the gesture itself still wants an on-device check.)*
+- [ ] Dark mode shows no light-themed control. **Needs a device** — the known
+      offender (Material's fixed light theme) is gone, but confirming the
+      result is a visual check.
+- [x] `ng lint` has no new warnings (46, unchanged) and `ng test` stays green
+      (22 passing, up from 18).
 
 Risk: low. The Material→Ionic swap touches `[(ngModel)]`/`compareWith`
 plumbing in [led-detail.component.ts](src/app/led-detail/led-detail.component.ts);
@@ -886,4 +898,5 @@ Done when:
 | --- | --- | --- |
 | 2026-09-07 | — | Workbook created from a review of the app and the firmware HTTP contract. |
 | 2026-09-07 | — | Baseline recorded: lint 0 errors / 46 warnings, tests 18/18. U39 confirmed by the Ionic error in the test log. |
+| 2026-09-07 | 0 | Implemented. Angular Material, its prebuilt theme and the two Google Fonts links removed; selects moved to Ionic; action rows became real buttons with per-action busy state; `ion-title` section headers became `ion-list-header`; both broken refreshers moved to their pages; accessible names added to every icon-only control. Two visual checks (dark mode, refresh gesture) still want a device. |
 | 2026-09-07 | — | Scope settled: alarm clock first, configuration second, light control third; single primary device plus a read-only inventory. Layout retargeted to Alarm / Light / Devices, phases re-sequenced, `[F11]` added, `[F9]` extended with clock-sync status, questions 4 and 5 resolved. |

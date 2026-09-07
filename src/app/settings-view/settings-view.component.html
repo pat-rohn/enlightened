@@ -1,12 +1,8 @@
 <div>
-  <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
-    <ion-refresher-content></ion-refresher-content>
-  </ion-refresher>
-
   <div *ngIf="settings">
-    <ion-item lines="inset">
-      <ion-title>Address</ion-title>
-    </ion-item>
+    <ion-list-header>
+      <ion-label>Address</ion-label>
+    </ion-list-header>
     <ion-item>
       <ion-select
         [compareWith]="compareDevice"
@@ -31,9 +27,9 @@
         (ionBlur)="onAddressChanged($event)"
       ></ion-input>
     </ion-item>
-    <ion-item lines="inset">
-      <ion-title>Known Devices</ion-title>
-    </ion-item>
+    <ion-list-header>
+      <ion-label>Known Devices</ion-label>
+    </ion-list-header>
     <ion-item *ngFor="let item of settings.KnownDevices">
       <ion-label>{{ item.Name }} ({{ item.Address }})</ion-label>
       <ion-button
@@ -41,14 +37,14 @@
         fill="clear"
         color="danger"
         (click)="confirmRemoveDevice(item)"
+        [attr.aria-label]="'Remove ' + item.Name"
       >
         <ion-icon slot="icon-only" name="trash"></ion-icon>
       </ion-button>
     </ion-item>
-    <ion-item lines="inset">
-      <ion-title>Device Settings</ion-title>
-    </ion-item>
-    <br />
+    <ion-list-header>
+      <ion-label>Device Settings</ion-label>
+    </ion-list-header>
 
     <div *ngIf="deviceConfig">
       <ion-item>
@@ -82,17 +78,17 @@
           ></ion-input>
         </ion-item>
       </ng-container>
-      <div class="save_button" *ngIf="enableSave">
-        <ion-icon
-          name="save"
-          size="large"
-          (click)="clickedApplyDeviceConfig()"
-        ></ion-icon>
-        <ion-icon
-          name="sync-circle-outline"
-          size="large"
-          (click)="clickedRestart()"
-        ></ion-icon>
+      <div class="action-bar">
+        <ion-button [disabled]="!enableSave" (click)="clickedApplyDeviceConfig()">
+          <ion-spinner *ngIf="busyAction === 'apply'" slot="start" name="dots"></ion-spinner>
+          <ion-icon *ngIf="busyAction !== 'apply'" slot="start" name="save"></ion-icon>
+          Apply settings
+        </ion-button>
+        <ion-button fill="outline" [disabled]="!enableSave" (click)="clickedRestart()">
+          <ion-spinner *ngIf="busyAction === 'restart'" slot="start" name="dots"></ion-spinner>
+          <ion-icon *ngIf="busyAction !== 'restart'" slot="start" name="sync-circle-outline"></ion-icon>
+          Restart device
+        </ion-button>
       </div>
     </div>
   </div>

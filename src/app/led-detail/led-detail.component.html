@@ -18,10 +18,10 @@
       </ion-item>
     </div>
     <div>
-      <ion-button (click)="onPower()">
+      <ion-button aria-label="Toggle the light on or off" (click)="onPower()">
         <ion-icon name="power" slot="icon-only" size="large"></ion-icon>
       </ion-button>
-      <ion-button (click)="onChangeColor()">
+      <ion-button aria-label="Pick a random colour" (click)="onChangeColor()">
         <ion-icon
           name="repeat-outline"
           slot="icon-only"
@@ -93,10 +93,10 @@
         <ion-icon slot="end" name="sunny-outline"></ion-icon>
       </ion-range>
       <div>
-        <ion-button (click)="onButton1()">
+        <ion-button aria-label="Simulate a press of physical button 1" (click)="onButton1()">
           <ion-icon name="bulb-outline" slot="icon-only" size="large"></ion-icon>
         </ion-button>
-        <ion-button (click)="onButton2()">
+        <ion-button aria-label="Simulate a press of physical button 2" (click)="onButton2()">
           <ion-icon name="bulb-outline" slot="icon-only" size="large"></ion-icon>
         </ion-button>
       </div>
@@ -125,7 +125,7 @@
       </div>
 
       <div *ngIf="activeLevelConfiguration">
-        <ion-button (click)="onSaveColor()">
+        <ion-button aria-label="Save this colour to the selected light level" (click)="onSaveColor()">
           <ion-icon name="save" slot="icon-only" size="large"></ion-icon>
         </ion-button>
       </div>

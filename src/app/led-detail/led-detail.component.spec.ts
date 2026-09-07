@@ -6,6 +6,7 @@ import { LedDetailComponent } from './led-detail.component';
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { LocalstorageService } from '../services/localstorage.service';
 import { LED_CAMPFIRE, LED_OFF, LIGHT_SECOND, LIGHT_THIRD } from '../ledstatus';
+import { DeviceSettings } from '../settings';
 
 describe('LedDetailComponent', () => {
   let component: LedDetailComponent;
@@ -126,11 +127,12 @@ describe('LedDetailComponent', () => {
     component.ngOnInit();
     tick(300);
     ledSvc.saveStatus.calls.reset();
+    // Only the three light levels matter here, so this is a partial fixture.
     component.deviceSettings.set({
       LightLow: { Red: 1, Green: 2, Blue: 3 },
       LightMedium: { Red: 10, Green: 20, Blue: 30 },
       LightHigh: { Red: 100, Green: 200, Blue: 250 },
-    } as any);
+    } as unknown as DeviceSettings);
 
     component.onSelectLevel(LIGHT_SECOND);
     tick(300);

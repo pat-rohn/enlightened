@@ -20,6 +20,10 @@ export class SettingsViewComponent implements OnInit {
   connectedDevice: Device = { Name: "init", Address: "0" }
   deviceConfig?: DeviceSettings;
   enableSave = true;
+  // Which long-running action is in flight, so the action row can put a
+  // spinner on the button that is actually working rather than hiding the
+  // whole row. Phase 1 folds this into the device store.
+  busyAction: 'apply' | 'restart' | 'refresh' | null = null;
   // Firmware version of the connected device; '' means old firmware (no /api/version).
   firmwareVersion = '';
 
@@ -123,6 +127,7 @@ export class SettingsViewComponent implements OnInit {
   async clickedRefreshDevice() {
     console.log("Disable Save")
     this.enableSave = false;
+    this.busyAction = 'refresh';
     this.cdr.markForCheck();
     try {
       const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
@@ -134,6 +139,7 @@ export class SettingsViewComponent implements OnInit {
     }
     this.firmwareVersion = await this.ledcontrolService.getFirmwareVersion();
     this.enableSave = true;
+    this.busyAction = null;
     console.log("Enable Save")
     this.cdr.markForCheck();
   }
@@ -141,14 +147,17 @@ export class SettingsViewComponent implements OnInit {
   async clickedApplyDeviceConfig() {
     console.log("Disable Save");
     this.enableSave = false;
+    this.busyAction = 'apply';
     if (this.deviceConfig?.ServerAddress && !this.isValidUrl(this.deviceConfig.ServerAddress)) {
       console.error('Invalid ServerAddress URL: ' + this.deviceConfig.ServerAddress);
       this.enableSave = true;
+      this.busyAction = null;
       return;
     }
     if (this.deviceConfig?.Button2GetURL && !this.isValidUrl(this.deviceConfig.Button2GetURL)) {
       console.error('Invalid Button2GetURL: ' + this.deviceConfig.Button2GetURL);
       this.enableSave = true;
+      this.busyAction = null;
       return;
     }
     const apiToken = this.deviceConfig!.ApiToken;
@@ -168,12 +177,14 @@ export class SettingsViewComponent implements OnInit {
       console.error(err);
     }
     this.enableSave = true;
+    this.busyAction = null;
     this.cdr.markForCheck();
   }
 
   async clickedRestart() {
     console.log("Restart");
     this.enableSave = false;
+    this.busyAction = 'restart';
     this.cdr.markForCheck();
     console.log(JSON.stringify(this.deviceConfig));
     try {
@@ -198,6 +209,7 @@ export class SettingsViewComponent implements OnInit {
       }
     }
     this.enableSave = true;
+    this.busyAction = null;
     this.cdr.markForCheck();
   }
 

@@ -1,11 +1,7 @@
 <div>
-  <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
-    <ion-refresher-content></ion-refresher-content>
-  </ion-refresher>
-
   <div *ngIf="settings">
     <ion-item>
-      <ion-title>Device Name</ion-title>
+      <ion-label>Device Name</ion-label>
       <ion-input
         *ngIf="deviceSettings"
         type="text"
@@ -18,7 +14,7 @@
       </ion-input>
     </ion-item>
     <ion-item>
-      <ion-title>Time</ion-title>
+      <ion-label>Device Time</ion-label>
       <ion-input
         type="text"
         label=""
@@ -193,8 +189,12 @@
           </ion-item>
         </div>
       </div>
-      <div *ngIf="enableSave" class="save_button">
-        <ion-icon name="save" size="large" (click)="clickedSave()"></ion-icon>
+      <div class="action-bar">
+        <ion-button [disabled]="!enableSave" (click)="clickedSave()">
+          <ion-spinner *ngIf="!enableSave" slot="start" name="dots"></ion-spinner>
+          <ion-icon *ngIf="enableSave" slot="start" name="save"></ion-icon>
+          Save alarm
+        </ion-button>
       </div>
     </div>
   </div>

@@ -183,7 +183,7 @@ Alarm  (home)                    Devices
 ┌────────────────────────────┐   ┌────────────────────────────┐
 │ Armed          [ ●──]      │   │ ONLINE                     │
 │ Next: tomorrow 06:10       │   │ ● Schlafzimmer   ★ primary │
-│ Fade starts 05:50          │   │   192.168.1.142 · 2026-05… │
+│ Full brightness 06:30      │   │   192.168.1.142 · 2026-05… │
 │                            │   │ ● Terrasse                 │
 │ ⚠ Device clock is 4 min    │   │   192.168.1.153 · sensors  │
 │   behind — alarm may drift │   ├────────────────────────────┤
@@ -396,9 +396,18 @@ no weekday/weekend presets, no "apply to all", no per-row summary.
 
 **U25 — "Light Time" has no unit and no meaning.** A number field
 ([sunrise.component.html:36-45](src/app/sunrise/sunrise.component.html#L36-L45))
-that is the sunrise fade duration in minutes (firmware default 20.0,
-`configuration.h:44-56`). *Fix direction:* "Fade in over N minutes before the
-alarm time" — and state which side of the alarm time it falls on.
+that is the sunrise duration in minutes (firmware default 20.0,
+`configuration.h:44-56`).
+
+Which side of the alarm time it falls on matters to anyone using this as an
+alarm clock, and the firmware answers it plainly: `startSunrise()` runs at the
+moment the alarm time is reached and sets
+`m_AlarmEndTime = millis() + SunriseLightTime * 60 * 1000`
+(`esp-enlightened: src/led/sunrise_alarm.cpp:45-52, 75-87`). The light
+therefore **starts** at the alarm time and reaches full brightness
+`SunriseLightTime` minutes **later** — it is not a fade that completes when the
+alarm goes off. *Fix direction:* "Brightens from the alarm time over N
+minutes", and show the resulting full-brightness time.
 
 **U26 — Nothing says when the next alarm fires, or whether the device clock is
 right.** The device clock is a readonly text field showing whatever
@@ -412,6 +421,16 @@ refetches up to six times at 500 ms, comparing serialized JSON
 ([sunrise.component.ts:95-109](src/app/sunrise/sunrise.component.ts#L95-L109)).
 No progress indication; if the comparison never matches, the loop just ends
 and the UI says nothing.
+
+**U27a — The alarm fires only on an exact minute match.** `run()` compares
+hours and minutes for equality against the device clock
+(`esp-enlightened: src/led/sunrise_alarm.cpp:45-47`), so a device that does not
+evaluate that particular minute — a blocked loop, a clock step from a late NTP
+sync — skips the alarm for that day entirely and says nothing. Nothing the app
+can fix alone, but it is the reason the device-clock warning `[F9]` is worth
+more than any cosmetic item here, and a candidate firmware fix in its own
+right (trigger on "reached or passed within the last minute" rather than on
+equality).
 
 **U28 — No dirty state.** The save icon is always visible and `enableSave`
 starts `true`, so there is no way to tell whether edits are pending or stored.
@@ -667,8 +686,8 @@ whether the device agrees.
 App work:
 
 - Make Alarm the first tab and the app's landing screen `[U40]`.
-- Summary card at the top: armed toggle, next alarm ("tomorrow 06:10, fade
-  starts 05:50"), device clock with a **drift and sync warning** when it
+- Summary card at the top: armed toggle, next alarm ("tomorrow 06:10, full
+  brightness by 06:30"), device clock with a **drift and sync warning** when it
   disagrees with the phone or reports no NTP sync `[U26, F3, F9]`.
 - Native time pickers per day; accept both `H:M` and `HH:MM` from the device
   and always send `HH:MM` `[U23, F1]`.
@@ -898,5 +917,6 @@ Done when:
 | --- | --- | --- |
 | 2026-09-07 | — | Workbook created from a review of the app and the firmware HTTP contract. |
 | 2026-09-07 | — | Baseline recorded: lint 0 errors / 46 warnings, tests 18/18. U39 confirmed by the Ionic error in the test log. |
+| 2026-09-07 | 3 | Correction: the sunrise **starts** at the alarm time and brightens over `SunriseLightTime` minutes; it does not finish at the alarm time. The earlier "fade starts 05:50" wording in the layout sketch, U25 and Phase 3 was wrong and is fixed. Added U27a on the exact-minute trigger. |
 | 2026-09-07 | 0 | Implemented. Angular Material, its prebuilt theme and the two Google Fonts links removed; selects moved to Ionic; action rows became real buttons with per-action busy state; `ion-title` section headers became `ion-list-header`; both broken refreshers moved to their pages; accessible names added to every icon-only control. Two visual checks (dark mode, refresh gesture) still want a device. |
 | 2026-09-07 | — | Scope settled: alarm clock first, configuration second, light control third; single primary device plus a read-only inventory. Layout retargeted to Alarm / Light / Devices, phases re-sequenced, `[F11]` added, `[F9]` extended with clock-sync status, questions 4 and 5 resolved. |

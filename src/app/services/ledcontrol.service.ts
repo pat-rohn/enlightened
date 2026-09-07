@@ -7,6 +7,7 @@ import { LEDStatus, LEDStatusJSON } from '../ledstatus';
 import { DEFAULT_LED_STATUS } from '../ledstatus-mockup';
 import { ToastController } from '@ionic/angular';
 import { DeviceSettings, Device } from '../settings';
+import { DeviceError, classifyDeviceError, describeDeviceError } from '../core/device-error';
 
 
 @Injectable({
@@ -183,22 +184,38 @@ export class LedcontrolService {
   }
 
 
-  // Toasts the failure, then rethrows so callers see an error instead of a
-  // bogus `undefined` success emission.
+  // The last classified failure, for a status indicator to read.
+  lastError?: DeviceError;
+
+  // Toasts the failure in words a user can act on, then rethrows so callers
+  // see an error instead of a bogus `undefined` success emission.
+  //
+  // What reached the user before was the raw transport string -- e.g.
+  // "getLedStatus failed: Http failure response for
+  // http://192.168.4.1/api/led: 0 Unknown Error" -- for 1.5 seconds. It named
+  // neither the problem nor a remedy.
   private handleError<T>(operation = 'operation') {
-    return (error: any): Observable<T> => {
-
-      console.error(error);
-
-      console.log(`${operation} failed: ${error.message}`);
-      this.presentToast(`${operation} failed: ${error.message}`);
+    return (error: unknown): Observable<T> => {
+      const classified = classifyDeviceError(error, operation, this.currentDevice?.Name);
+      this.lastError = classified;
+      console.error(`${operation} failed (${classified.kind})`, error);
+      this.presentDeviceError(classified);
       return throwError(() => error);
     };
   }
-  async presentToast(message: string) {
+
+  private presentDeviceError(error: DeviceError) {
+    // Every kind still toasts. Once a persistent status indicator reports
+    // reachability continuously, the 'unreachable' case should stop toasting
+    // there rather than here -- suppressing it now would leave the most common
+    // failure with no feedback at all.
+    this.presentToast(describeDeviceError(error), error.kind === 'rejected' ? 5000 : 3500);
+  }
+
+  async presentToast(message: string, duration = 3500) {
     const toast = await this.toastController.create({
       message: message,
-      duration: 1500
+      duration: duration,
     });
     toast.present();
   }

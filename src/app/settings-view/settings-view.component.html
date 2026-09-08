@@ -1,61 +1,113 @@
 <!-- The device list, adding and removing live on the Devices screen, which
      owns device identity. This view is one device's configuration. -->
-<div>
-  <div *ngIf="settings">
-    <ion-list-header>
-      <ion-label>Device Settings</ion-label>
-    </ion-list-header>
+<div *ngIf="deviceConfig; else noConfig">
+  <ion-note class="form-note">
+    Changes here are stored on the device but only take effect after it
+    restarts. You will be offered the restart after saving.
+  </ion-note>
 
-    <div *ngIf="deviceConfig">
-      <ion-item>
-        <ion-label>Firmware</ion-label>
-        <ion-note slot="end">{{ firmwareVersion || 'unknown (old firmware)' }}</ion-note>
-      </ion-item>
-      <ion-button id="present-alert" fill="outline">Reset WiFi</ion-button>
-      <ion-alert
-        trigger="present-alert"
-        header="Are you sure?"
-        message="This will reset your WiFi settings. Your device will create an Access-Point with the name 'Enlighted' and password 'enlighten-me.'"
-        [buttons]="alertButtons"
-      ></ion-alert>
-      <ng-container *ngFor="let field of fieldDefs">
-        <ion-item *ngIf="isFieldVisible(field)">
-          <ion-label>{{ field.label }}</ion-label>
-          <ion-checkbox
-            *ngIf="field.type === 'checkbox'"
-            [ngModel]="$any(deviceConfig)[field.key]"
-            (ngModelChange)="$any(deviceConfig)[field.key] = $event"
-          ></ion-checkbox>
-          <ion-input
-            *ngIf="field.type !== 'checkbox'"
-            slot="end"
-            [type]="field.type"
-            label=""
-            ngDefaultControl
-            [ngModel]="$any(deviceConfig)[field.key]"
-            (ngModelChange)="$any(deviceConfig)[field.key] = $event"
-            text-right
-          ></ion-input>
-        </ion-item>
-        <ion-note
-          *ngIf="isFieldVisible(field) && fieldErrors[field.key]"
-          color="danger"
-          class="field-error"
-          >{{ fieldErrors[field.key] }}</ion-note
-        >
+  <ng-container *ngFor="let group of groups">
+    <ng-container *ngIf="hasVisibleField(group.fields)">
+      <ion-list-header>
+        <ion-label>{{ group.title }}</ion-label>
+      </ion-list-header>
+      <ion-note *ngIf="group.help" class="group-help">{{ group.help }}</ion-note>
+
+      <ng-container *ngFor="let field of group.fields">
+        <ng-container *ngIf="isFieldVisible(field)">
+          <ion-item>
+            <ion-checkbox
+              *ngIf="field.type === 'checkbox'"
+              labelPlacement="start"
+              justify="space-between"
+              [checked]="!!valueOf(field)"
+              (ionChange)="setValue(field, $event.detail.checked)"
+              >{{ field.label }}</ion-checkbox
+            >
+            <ion-input
+              *ngIf="field.type !== 'checkbox'"
+              [type]="field.type"
+              [label]="field.unit ? field.label + ' (' + field.unit + ')' : field.label"
+              labelPlacement="stacked"
+              [placeholder]="field.placeholder || ''"
+              autocapitalize="off"
+              ngDefaultControl
+              [value]="valueOf(field)"
+              (ionInput)="setValue(field, field.type === 'number' ? +$event.detail.value! : $event.detail.value)"
+            ></ion-input>
+          </ion-item>
+          <ion-note *ngIf="field.help" class="field-help">{{ field.help }}</ion-note>
+          <ion-note *ngIf="secretHint(field)" class="field-help">{{ secretHint(field) }}</ion-note>
+          <ion-note *ngIf="fieldErrors[field.key]" color="danger" class="field-error">{{
+            fieldErrors[field.key]
+          }}</ion-note>
+        </ng-container>
       </ng-container>
-      <div class="action-bar">
-        <ion-button [disabled]="!enableSave" (click)="clickedApplyDeviceConfig()">
-          <ion-spinner *ngIf="busyAction === 'apply'" slot="start" name="dots"></ion-spinner>
-          <ion-icon *ngIf="busyAction !== 'apply'" slot="start" name="save"></ion-icon>
-          Apply settings
-        </ion-button>
-        <ion-button fill="outline" [disabled]="!enableSave" (click)="clickedRestart()">
-          <ion-spinner *ngIf="busyAction === 'restart'" slot="start" name="dots"></ion-spinner>
-          <ion-icon *ngIf="busyAction !== 'restart'" slot="start" name="sync-circle-outline"></ion-icon>
-          Restart device
-        </ion-button>
-      </div>
-    </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- Pins and timings: an owner adjusting an alarm should never have to
+       scroll past AnalogSensorPin0 to reach the Wi-Fi password. -->
+  <ion-item button lines="full" (click)="toggleAdvanced()">
+    <ion-icon
+      slot="start"
+      [name]="showAdvanced ? 'chevron-down-outline' : 'chevron-forward-outline'"
+      aria-hidden="true"
+    ></ion-icon>
+    <ion-label>
+      <h2>{{ showAdvanced ? 'Hide' : 'Show' }} installer settings</h2>
+      <p>Wiring pins and timings. Only needed when building or changing hardware.</p>
+    </ion-label>
+  </ion-item>
+
+  <div class="action-bar">
+    <ion-button [disabled]="!enableSave" (click)="clickedApplyDeviceConfig()">
+      <ion-spinner *ngIf="busyAction === 'apply'" slot="start" name="dots"></ion-spinner>
+      <ion-icon *ngIf="busyAction !== 'apply'" slot="start" name="save"></ion-icon>
+      {{ dirty ? 'Save settings' : 'Saved' }}
+    </ion-button>
+    <ion-button fill="outline" [disabled]="!enableSave" (click)="confirmRestart()">
+      <ion-spinner *ngIf="busyAction === 'restart'" slot="start" name="dots"></ion-spinner>
+      <ion-icon *ngIf="busyAction !== 'restart'" slot="start" name="sync-circle-outline"></ion-icon>
+      Restart device
+    </ion-button>
+  </div>
+
+  <ion-list-header>
+    <ion-label>About</ion-label>
+  </ion-list-header>
+  <ion-item>
+    <ion-label>Firmware</ion-label>
+    <ion-note slot="end">{{ firmwareVersion || 'unknown (old firmware)' }}</ion-note>
+  </ion-item>
+  <ion-item>
+    <ion-label>App build</ion-label>
+    <ion-note slot="end">{{ appVersion }}</ion-note>
+  </ion-item>
+
+  <!-- Destructive actions last, below the fields they would overwrite. -->
+  <ion-list-header>
+    <ion-label color="danger">Danger zone</ion-label>
+  </ion-list-header>
+  <ion-item lines="none">
+    <ion-label class="wrap">
+      <h2>Reset Wi-Fi</h2>
+      <p>Makes the device forget your network and open its own again.</p>
+    </ion-label>
+  </ion-item>
+  <div class="action-bar">
+    <ion-button fill="outline" color="danger" (click)="confirmResetWiFi()">
+      <ion-icon slot="start" name="warning-outline"></ion-icon>
+      Reset Wi-Fi
+    </ion-button>
   </div>
 </div>
+
+<ng-template #noConfig>
+  <ion-item lines="none">
+    <ion-label class="wrap muted">
+      <h2>No settings loaded</h2>
+      <p>The device has not sent its settings. Pull down to try again.</p>
+    </ion-label>
+  </ion-item>
+</ng-template>

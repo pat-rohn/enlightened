@@ -1,13 +1,22 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { DeviceSettings, Settings, Device } from '../settings';
+import { DeviceSettings } from '../settings';
 import { LocalstorageService } from '../services/localstorage.service'
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { AlertController } from '@ionic/angular';
+import { APP_VERSION } from '../../environments/version';
+import { FIELD_GROUPS, FieldDef } from './device-fields';
 
 const DEFAULT_WIFI_SSID = 'Enlighted';
 const DEFAULT_WIFI_PASSWORD = 'enlighten-me';
 
+/**
+ * One device's configuration.
+ *
+ * Device identity -- the list, adding, removing, choosing the primary one --
+ * belongs to the Devices screen. This screen edits the configuration of the
+ * device it was opened for.
+ */
 @Component({
   standalone: false,
   selector: 'app-settings-view',
@@ -16,62 +25,25 @@ const DEFAULT_WIFI_PASSWORD = 'enlighten-me';
   styleUrls: ['./settings-view.component.scss'],
 })
 export class SettingsViewComponent implements OnInit {
-  settings: Settings = this.localStorage.settings;
-  connectedDevice: Device = { Name: "init", Address: "0" }
   deviceConfig?: DeviceSettings;
   enableSave = true;
   // Which long-running action is in flight, so the action row can put a
   // spinner on the button that is actually working rather than hiding the
-  // whole row. Phase 1 folds this into the device store.
+  // whole row.
   busyAction: 'apply' | 'restart' | 'refresh' | null = null;
   // Validation messages by field key, rendered under the offending field.
   // Refusing a save with only a console.error meant the button looked broken.
   fieldErrors: Partial<Record<keyof DeviceSettings, string>> = {};
   // Firmware version of the connected device; '' means old firmware (no /api/version).
   firmwareVersion = '';
+  /** Installer fields -- pins and timings -- stay collapsed until asked for. */
+  showAdvanced = false;
 
-  readonly fieldDefs: Array<{
-    key: keyof DeviceSettings;
-    label: string;
-    type: 'text' | 'number' | 'password' | 'checkbox';
-    showWhen?: { field: keyof DeviceSettings; greaterThan?: number };
-  }> = [
-    { key: 'SensorID',          label: 'Device Name',       type: 'text' },
-    { key: 'ServerAddress',     label: 'ServerAddress',     type: 'text' },
-    { key: 'WiFiName',          label: 'WiFiName',          type: 'text' },
-    { key: 'WiFiPassword',      label: 'WiFiPassword',      type: 'password' },
-    { key: 'ApiToken',          label: 'API Token',          type: 'password' },
-    { key: 'ShowWebpage',       label: 'ShowWebpage',       type: 'checkbox' },
-    { key: 'IsConfigured',      label: 'IsConfigured',      type: 'checkbox' },
-    { key: 'IsOfflineMode',     label: 'IsOfflineMode',     type: 'checkbox' },
-    { key: 'Button1',           label: 'Button1',           type: 'number' },
-    { key: 'Button2',           label: 'Button2',           type: 'number' },
-    { key: 'Button2GetURL',     label: 'Button2GetURL',     type: 'text',    showWhen: { field: 'Button2', greaterThan: 0 } },
-    { key: 'NumberOfLEDs',      label: 'NumberOfLEDs',      type: 'number' },
-    { key: 'LEDPin',            label: 'LEDPin',            type: 'number',  showWhen: { field: 'NumberOfLEDs', greaterThan: 0 } },
-    { key: 'FindSensors',       label: 'FindSensors',       type: 'checkbox' },
-    { key: 'DhtPin',            label: 'DhtPin',            type: 'number',  showWhen: { field: 'FindSensors' } },
-    { key: 'SerialRX',          label: 'SerialRX',          type: 'number',  showWhen: { field: 'FindSensors' } },
-    { key: 'SerialTX',          label: 'SerialTX',          type: 'number',  showWhen: { field: 'FindSensors' } },
-    { key: 'AnalogSensorPin0',  label: 'AnalogSensorPin0',   type: 'number' },
-    { key: 'AnalogSensorPin1',  label: 'AnalogSensorPin1',   type: 'number' },
-    { key: 'OneWirePin',        label: 'OneWirePin',         type: 'number' },
-    { key: 'WindSensorPin',     label: 'WindSensorPin',     type: 'number' },
-    { key: 'RainfallSensorPin', label: 'RainfallSensorPin', type: 'number' },
-    { key: 'UseMQTT',           label: 'UseMQTT',           type: 'checkbox' },
-    { key: 'MQTTPort',          label: 'MQTTPort',          type: 'number',  showWhen: { field: 'UseMQTT' } },
-    { key: 'MQTTTopic',         label: 'MQTTTopic',         type: 'text',    showWhen: { field: 'UseMQTT' } },
-    { key: 'DeepSleepTime',     label: 'DeepSleepTime',      type: 'number' },
-    { key: 'BufferedValues',    label: 'BufferedValues',     type: 'number' },
-    { key: 'MeasureInterval',   label: 'MeasureInterval',    type: 'number' },
-  ];
+  readonly appVersion = APP_VERSION;
+  readonly groups = FIELD_GROUPS;
 
-  isFieldVisible(field: { showWhen?: { field: keyof DeviceSettings; greaterThan?: number } }): boolean {
-    if (!field.showWhen || !this.deviceConfig) return true;
-    const val = (this.deviceConfig as any)[field.showWhen.field];
-    if (field.showWhen.greaterThan !== undefined) return (val as number) > field.showWhen.greaterThan;
-    return !!val;
-  }
+  /** What the device last confirmed, for dirty-checking. */
+  private savedConfigJson?: string;
 
   constructor(
     private localStorage: LocalstorageService,
@@ -81,16 +53,13 @@ export class SettingsViewComponent implements OnInit {
   }
 
   async ngOnInit() {
-    console.log("init view comp");
-    const res = await this.localStorage.readSettings();
-    this.settings = res;
-    this.ledcontrolService.setDevice(res.CurrentDevice);
-    this.connectedDevice = Object.assign({}, res.CurrentDevice);
-    this.cdr.markForCheck();
+    // The device this screen edits is selected by whoever opened it; on a cold
+    // start that is the stored primary device.
+    await this.localStorage.ready;
     try {
       const config = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
       if (config != null) {
-        this.deviceConfig = config;
+        this.adopt(config);
       }
     } catch (err) {
       console.error(err);
@@ -99,43 +68,63 @@ export class SettingsViewComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  async onSelect() {
-    const dev = this.findDevice(this.connectedDevice.Name)
-    if (dev == null) {
-      console.error("onSelect: unknown device " + this.connectedDevice.Name)
-      return;
-    }
-    this.settings.CurrentDevice = Object.assign({}, dev)
-    console.log("onSelect: current Device " + JSON.stringify(this.connectedDevice))
-    // writeSettings persists the selection and calls setDevice() itself.
-    await this.localStorage.writeSettings(this.settings)
-    await this.clickedRefreshDevice()
+  private adopt(config: DeviceSettings) {
+    this.deviceConfig = config;
+    this.savedConfigJson = JSON.stringify(config);
   }
 
-  compareDevice(o1: Device, o2: Device) {
-    return o1.Name && o2.Name ? o1.Name === o2.Name : o1.Name === o2.Name;
+  /** Whether the form holds edits the device has not confirmed. */
+  get dirty(): boolean {
+    if (this.savedConfigJson == null || this.deviceConfig == null) return false;
+    return JSON.stringify(this.deviceConfig) !== this.savedConfigJson;
   }
 
-  handleRefresh(event: any) {
-    // Refresh the *current* device, not a possibly half-typed new address.
-    this.ledcontrolService.setDevice(this.settings.CurrentDevice)
-    this.clickedRefreshDevice().then(_ => {
-      console.log("handle Refresher complete")
-      event.target.complete()
+  isFieldVisible(field: FieldDef): boolean {
+    if (field.advanced && !this.showAdvanced) return false;
+    if (!field.showWhen || !this.deviceConfig) return true;
+    const val = (this.deviceConfig as unknown as Record<string, unknown>)[field.showWhen.field];
+    if (field.showWhen.greaterThan !== undefined) return (val as number) > field.showWhen.greaterThan;
+    return !!val;
+  }
+
+  /** True when any group member is showing, so empty headers stay hidden. */
+  hasVisibleField(fields: readonly FieldDef[]): boolean {
+    return fields.some((field) => this.isFieldVisible(field));
+  }
+
+  /**
+   * The firmware blanks `WiFiPassword` and `ApiToken` on read and reports
+   * whether one is stored. Without surfacing that, an empty password field
+   * looked like an open network, and nothing said that leaving it blank keeps
+   * the stored value.
+   */
+  secretHint(field: FieldDef): string {
+    if (field.secretFlag == null || this.deviceConfig == null) return '';
+    const stored = (this.deviceConfig as unknown as Record<string, unknown>)[field.secretFlag];
+    return stored === true
+      ? 'Already set on the device. Leave blank to keep it.'
+      : 'Not set.';
+  }
+
+  handleRefresh(event: { target: { complete: () => void } }) {
+    this.clickedRefreshDevice().finally(() => {
+      event.target.complete();
       this.cdr.markForCheck();
-    })
-  };
-
+    });
+  }
 
   async clickedRefreshDevice() {
-    console.log("Disable Save")
+    // Re-reading overwrites the form, so unsaved edits must not vanish
+    // silently the way they did on every tab re-entry.
+    if (this.dirty && !await this.confirmDiscard()) return;
+
     this.enableSave = false;
     this.busyAction = 'refresh';
     this.cdr.markForCheck();
     try {
       const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
       if (res != null) {
-        this.deviceConfig = res;
+        this.adopt(res);
       }
     } catch (err) {
       console.log(err);
@@ -143,12 +132,10 @@ export class SettingsViewComponent implements OnInit {
     this.firmwareVersion = await this.ledcontrolService.getFirmwareVersion();
     this.enableSave = true;
     this.busyAction = null;
-    console.log("Enable Save")
     this.cdr.markForCheck();
   }
 
   async clickedApplyDeviceConfig() {
-    console.log("Disable Save");
     this.enableSave = false;
     this.busyAction = 'apply';
     this.fieldErrors = {};
@@ -167,40 +154,57 @@ export class SettingsViewComponent implements OnInit {
       this.cdr.markForCheck();
       return;
     }
+
     const apiToken = this.deviceConfig!.ApiToken;
-    console.log(JSON.stringify(this.deviceConfig));
     // Store the token locally BEFORE the write. Every mutating endpoint is
     // token-gated, so persisting only after a successful apply is a
     // chicken-and-egg trap: the apply itself 401s, and the token the user
-    // just typed is never saved — leaving no way to ever authenticate.
+    // just typed is never saved -- leaving no way to ever authenticate.
     await this.persistApiToken(apiToken);
+    let applied = false;
     try {
       await firstValueFrom(this.ledcontrolService.applyDeviceSettings(this.deviceConfig!));
       const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
       if (res != null) {
-        this.deviceConfig = res;
+        this.adopt(res);
       }
-      // Applying settings changes nothing the user can see, so unlike a colour
-      // change it has to be confirmed in words.
-      this.ledcontrolService.presentToast('Settings applied to the device.', 2000);
+      applied = true;
     } catch (err) {
       console.error(err);
     }
     this.enableSave = true;
     this.busyAction = null;
     this.cdr.markForCheck();
+
+    if (applied) {
+      // Everything on this screen needs a restart to take effect: the firmware
+      // re-applies only the alarm settings live. Offering the restart here is
+      // the difference between a stored setting and an active one.
+      await this.offerRestart();
+    }
+  }
+
+  private async offerRestart() {
+    const alert = await this.alertController.create({
+      header: 'Restart to apply?',
+      message: 'The settings are stored, but the device uses them only after a '
+        + 'restart. It will be unreachable for a few seconds.',
+      buttons: [
+        { text: 'Later', role: 'cancel' },
+        { text: 'Restart now', handler: () => { void this.clickedRestart(); } },
+      ],
+    });
+    await alert.present();
   }
 
   async clickedRestart() {
-    console.log("Restart");
     this.enableSave = false;
     this.busyAction = 'restart';
     this.cdr.markForCheck();
-    console.log(JSON.stringify(this.deviceConfig));
     try {
       await firstValueFrom(this.ledcontrolService.restartDevice());
     } catch (err) {
-      // The restart request itself often dies mid-reboot — that's expected.
+      // The restart request itself often dies mid-reboot -- that's expected.
       console.error(err);
     }
     // The device is unreachable while it reboots; wait, then retry the refetch
@@ -210,7 +214,7 @@ export class SettingsViewComponent implements OnInit {
       try {
         const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
         if (res != null) {
-          this.deviceConfig = res;
+          this.adopt(res);
           break;
         }
       } catch (err) {
@@ -223,12 +227,18 @@ export class SettingsViewComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
+  /**
+   * Sends the device back to its own access point.
+   *
+   * Deliberately leaves `ServerAddress` alone: the old version overwrote it
+   * with `http://localhost:3000`, which means nothing on a device and silently
+   * discarded whatever backend the user had configured.
+   */
   async resetWiFi() {
     if (this.deviceConfig == null) {
       return;
     }
     this.deviceConfig.IsConfigured = false;
-    this.deviceConfig.ServerAddress = "http://localhost:3000";
     this.deviceConfig.WiFiName = DEFAULT_WIFI_SSID;
     this.deviceConfig.WiFiPassword = DEFAULT_WIFI_PASSWORD;
     this.deviceConfig.IsOfflineMode = true;
@@ -237,21 +247,60 @@ export class SettingsViewComponent implements OnInit {
       await firstValueFrom(this.ledcontrolService.applyDeviceSettings(this.deviceConfig));
       const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
       if (res != null) {
-        this.deviceConfig = res;
+        this.adopt(res);
       }
+      this.ledcontrolService.presentToast(
+        'Wi-Fi reset. Restart the device to make it open its own access point.', 5000);
     } catch (err) {
       console.error(err);
     }
     this.cdr.markForCheck();
   }
 
-  private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+  async confirmResetWiFi() {
+    const alert = await this.alertController.create({
+      header: 'Reset Wi-Fi?',
+      message: 'The device will forget your network and open its own instead, named '
+        + `"${DEFAULT_WIFI_SSID}" with the password "${DEFAULT_WIFI_PASSWORD}". `
+        + 'You will need to join that network to set it up again.',
+      buttons: [
+        { text: 'Keep current Wi-Fi', role: 'cancel' },
+        { text: 'Reset', role: 'destructive', handler: () => { void this.resetWiFi(); } },
+      ],
+    });
+    await alert.present();
   }
 
-  private isValidDeviceAddress(address: string): boolean {
-    // Accept IPv4, IPv4:port, or simple hostnames. Reject anything with whitespace or URL schemes.
-    return /^[a-zA-Z0-9._-]+(:\d{1,5})?$/.test(address);
+  async confirmRestart() {
+    const alert = await this.alertController.create({
+      header: 'Restart the device?',
+      message: 'It will be unreachable for a few seconds. Any alarm currently '
+        + 'running will stop.',
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Restart', handler: () => { void this.clickedRestart(); } },
+      ],
+    });
+    await alert.present();
+  }
+
+  private confirmDiscard(): Promise<boolean> {
+    return new Promise(async (resolve) => {
+      const alert = await this.alertController.create({
+        header: 'Discard unsaved changes?',
+        message: 'The settings you changed have not been sent to the device yet.',
+        buttons: [
+          { text: 'Keep editing', role: 'cancel', handler: () => resolve(false) },
+          { text: 'Discard', role: 'destructive', handler: () => resolve(true) },
+        ],
+      });
+      alert.onDidDismiss().then(() => resolve(false));
+      await alert.present();
+    });
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   private async persistApiToken(apiToken: string): Promise<void> {
@@ -264,19 +313,21 @@ export class SettingsViewComponent implements OnInit {
     if (!current) return;
 
     current.ApiToken = apiToken;
-    for (const device of this.settings.KnownDevices) {
+    const settings = this.localStorage.getSettings();
+    // Keyed by address: two devices can share a name, never an address.
+    for (const device of settings.KnownDevices) {
       if (device.Address === current.Address) {
         device.ApiToken = apiToken;
       }
     }
-    if (this.settings.CurrentDevice.Address === current.Address) {
-      this.settings.CurrentDevice.ApiToken = apiToken;
+    if (settings.CurrentDevice.Address === current.Address) {
+      settings.CurrentDevice.ApiToken = apiToken;
     }
-    await this.localStorage.writeSettings(this.settings);
+    await this.localStorage.writeSettings(settings);
   }
 
   private isValidUrl(url: string): boolean {
-    // Accept only http:// and https:// URLs — reject empty strings, bare IPs, and other schemes.
+    // Accept only http:// and https:// URLs -- reject empty strings, bare IPs, and other schemes.
     if (!url) return true; // optional field
     try {
       const parsed = new URL(url);
@@ -286,147 +337,17 @@ export class SettingsViewComponent implements OnInit {
     }
   }
 
-  onAddressChanged(event: any) {
-    const deviceAddress = (event.target.value as string).trim();
-    if (deviceAddress.length > 0 && this.isValidDeviceAddress(deviceAddress)) {
-      console.log("onAddressChanged: Add new device: " + event.target.value)
-      this.ledcontrolService.setDevice({ Name: "Unknown", Address: deviceAddress })
-      this.ledcontrolService.getDeviceSettings().subscribe({
-        next: (res) => {
-          if (res != null) {
-            console.log("Succesful connected to " + res.SensorID)
-            const newDevice: Device = { Name: res.SensorID, Address: event.target.value }
-            this.deviceConfig = res;
-            this.cdr.markForCheck();
-            this.ledcontrolService.setDevice(newDevice)
-            this.ledcontrolService.getFirmwareVersion().then(version => {
-              this.firmwareVersion = version;
-              this.cdr.markForCheck();
-            })
-            const foundDevice = this.findDevice(newDevice.Name)
-            if (foundDevice == null) {
-              this.localStorage.readSettings().then(newSettings => {
-                // remove other device with same name
-                newSettings.KnownDevices = this.removeDevice(newSettings.KnownDevices, newDevice.Name)
-                 
-                newSettings.KnownDevices.push(newDevice)
-                newSettings.CurrentDevice = newDevice
-                this.connectedDevice = Object.assign({}, newDevice)
-                console.warn('add device: ' + JSON.stringify(newDevice))
-                this.localStorage.writeSettings(newSettings)
-                this.settings = newSettings
-                this.cdr.markForCheck();
-              })
-            } else {
-
-              this.localStorage.readSettings().then(newSettings => {
-
-                // remove other device with same IP address
-                newSettings.KnownDevices.forEach(oldDevice => {
-                  if (newDevice.Address === oldDevice.Address) {
-                    newSettings.KnownDevices = this.removeDevice(newSettings.KnownDevices, oldDevice.Name)
-                  }
-                })
-                const index = newSettings.KnownDevices.indexOf(newDevice, 0);
-                if (index <= -1) {
-                  newSettings.KnownDevices.push(newDevice)
-                  console.warn("Added changed device: " + newDevice.Name + "/" + newDevice.Address)
-                }
-
-                newSettings.CurrentDevice = newDevice;
-                console.warn('changed device: ' + JSON.stringify(newDevice))
-                this.localStorage.writeSettings(newSettings)
-                this.settings = newSettings
-                this.cdr.markForCheck();
-              })
-            }
-          } else { // todo improve
-            console.error('Failed to connect to : ' + deviceAddress)
-          }
-        },
-        error: (error) => {
-          console.error('Failed to connect to : ' + deviceAddress + ' ' + error)
-        }
-      });
-    }
+  /** Field values are read and written through here to keep templates typed. */
+  valueOf(field: FieldDef): unknown {
+    return (this.deviceConfig as unknown as Record<string, unknown>)?.[field.key];
   }
 
-  async confirmRemoveDevice(device: Device) {
-    const alert = await this.alertController.create({
-      header: 'Remove device?',
-      message: 'This will remove "' + device.Name + '" (' + device.Address + ') from the list.',
-      buttons: [
-        {
-          text: 'No',
-          role: 'cancel',
-          cssClass: 'alert-button-cancel',
-        },
-        {
-          text: 'Yes',
-          cssClass: 'alert-button-confirm',
-          handler: () => {
-            this.removeKnownDevice(device);
-          },
-        },
-      ],
-    });
-    await alert.present();
+  setValue(field: FieldDef, value: unknown): void {
+    if (this.deviceConfig == null) return;
+    (this.deviceConfig as unknown as Record<string, unknown>)[field.key] = value;
   }
 
-  private async removeKnownDevice(device: Device) {
-    const newSettings = await this.localStorage.readSettings();
-    newSettings.KnownDevices = this.removeDevice(newSettings.KnownDevices, device.Name);
-    if (newSettings.KnownDevices.length === 0) {
-      newSettings.KnownDevices = [{ Name: "Default", Address: "192.168.4.1" }];
-    }
-    if (newSettings.CurrentDevice == null || newSettings.CurrentDevice.Name === device.Name) {
-      newSettings.CurrentDevice = newSettings.KnownDevices[0];
-      this.connectedDevice = Object.assign({}, newSettings.CurrentDevice);
-    }
-    await this.localStorage.writeSettings(newSettings);
-    this.settings = newSettings;
-    this.cdr.markForCheck();
+  toggleAdvanced(): void {
+    this.showAdvanced = !this.showAdvanced;
   }
-
-  removeDevice(oldDevices: Device[], name: string) {
-    const newKnownDevices: Device[] = []
-    oldDevices.forEach(oldDevice => {
-      console.log(oldDevice)
-      if (oldDevice.Name !== name) {
-        newKnownDevices.push(oldDevice)
-      } else {
-        console.warn('Removed device: ' + name)
-      }
-    })
-    return newKnownDevices
-  }
-
-  public alertButtons = [
-    {
-      text: 'No',
-      cssClass: 'alert-button-cancel',
-    },
-    {
-      text: 'Yes',
-      cssClass: 'alert-button-confirm',
-      handler: () => {
-        this.resetWiFi();
-      },
-    },
-  ];
-
-  private findDevice(name: string) {
-
-    for (let i = 0; i < this.localStorage.settings!.KnownDevices.length; i++) {
-      if (this.localStorage.settings!.KnownDevices[i].Name == name) {
-        console.log("found device: " + JSON.stringify(this.localStorage.settings!))
-        return this.localStorage.settings!.KnownDevices[i]
-      }
-    }
-    console.warn("did not find device: " + JSON.stringify(name))
-    return null
-  }
-
-
-
 }

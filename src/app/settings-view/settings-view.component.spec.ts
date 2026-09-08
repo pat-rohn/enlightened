@@ -15,6 +15,7 @@ describe('SettingsViewComponent', () => {
   let storageSvc: jasmine.SpyObj<LocalstorageService>;
 
   const device = { Name: 'test', Address: '1.2.3.4' };
+  let alertCtrl: jasmine.SpyObj<AlertController>;
 
   beforeEach(() => {
     ledSvc = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', [
@@ -26,7 +27,7 @@ describe('SettingsViewComponent', () => {
 
     storageSvc = jasmine.createSpyObj<LocalstorageService>(
       'LocalstorageService',
-      ['readSettings', 'writeSettings'],
+      ['readSettings', 'writeSettings', 'getSettings'],
       { settings: { CurrentDevice: device, KnownDevices: [device] } as any },
     );
     storageSvc.readSettings.and.returnValue(Promise.resolve({
@@ -34,13 +35,28 @@ describe('SettingsViewComponent', () => {
       KnownDevices: [device],
     } as any));
     storageSvc.writeSettings.and.returnValue(Promise.resolve());
+    alertCtrl = jasmine.createSpyObj<AlertController>('AlertController', ['create']);
+    alertCtrl.create.and.returnValue(Promise.resolve({
+      present: () => Promise.resolve(),
+      onDidDismiss: () => Promise.resolve({}),
+    } as never));
+
+    storageSvc.getSettings.and.returnValue({
+      CurrentDevice: device,
+      KnownDevices: [device],
+    } as never);
+    // The component awaits the device bootstrap before its first request.
+    (storageSvc as unknown as { ready: Promise<unknown> }).ready = Promise.resolve({
+      CurrentDevice: device,
+      KnownDevices: [device],
+    });
 
     TestBed.configureTestingModule({
       declarations: [SettingsViewComponent],
       providers: [
         { provide: LedcontrolService, useValue: ledSvc },
         { provide: LocalstorageService, useValue: storageSvc },
-        { provide: AlertController, useValue: jasmine.createSpyObj('AlertController', ['create']) },
+        { provide: AlertController, useValue: alertCtrl },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     });
@@ -74,27 +90,9 @@ describe('SettingsViewComponent', () => {
     expect(component.enableSave).toBeTrue();
   });
 
-  // 10.3: selecting a known device persists it via writeSettings.
-  it('persists the device selection', async () => {
-    component.settings = { CurrentDevice: device, KnownDevices: [device] } as any;
-    component.connectedDevice = { ...device };
-
-    await component.onSelect();
-
-    expect(storageSvc.writeSettings).toHaveBeenCalledWith(
-      jasmine.objectContaining({ CurrentDevice: device }));
-  });
-
-  // 10.3: an unknown selection must not fall back to an empty device.
-  it('ignores selection of an unknown device', async () => {
-    component.settings = { CurrentDevice: device, KnownDevices: [device] } as any;
-    component.connectedDevice = { Name: 'ghost', Address: '9.9.9.9' };
-
-    await component.onSelect();
-
-    expect(storageSvc.writeSettings).not.toHaveBeenCalled();
-    expect(component.settings.CurrentDevice).toEqual(device);
-  });
+  // Device selection, the known-device list and removal moved to the Devices
+  // screen and DeviceInventoryStore, which own device identity and have their
+  // own specs. This component is now one device's configuration only.
 
   // The firmware token-gates every mutating endpoint, the config PUT included.
   // Persisting the token only after a successful apply was a chicken-and-egg
@@ -103,15 +101,16 @@ describe('SettingsViewComponent', () => {
   it('persists a newly entered API token even when the apply is rejected', async () => {
     const current: Device = { Name: 'test', Address: '1.2.3.4' };
     ledSvc.currentDevice = current;
-    component.settings = { CurrentDevice: current, KnownDevices: [current] } as any;
+    const stored = { CurrentDevice: current, KnownDevices: [current] };
+    storageSvc.getSettings.and.returnValue(stored as never);
     ledSvc.applyDeviceSettings.and.returnValue(
       throwError(() => ({ status: 401, message: 'unauthorized' })));
-    component.deviceConfig = { ApiToken: 'secret-token' } as any;
+    component.deviceConfig = { ApiToken: 'secret-token' } as unknown as DeviceSettings;
 
     await component.clickedApplyDeviceConfig();
 
     expect(current.ApiToken).toBe('secret-token');
-    expect(component.settings.CurrentDevice.ApiToken).toBe('secret-token');
+    expect(stored.CurrentDevice.ApiToken).toBe('secret-token');
     expect(storageSvc.writeSettings).toHaveBeenCalled();
     expect(component.enableSave).toBeTrue();
   });
@@ -155,24 +154,43 @@ describe('SettingsViewComponent', () => {
     expect(ledSvc.applyDeviceSettings).toHaveBeenCalled();
   });
 
-  // Applying settings changes nothing visible on the device, so success has to
-  // be stated rather than inferred.
-  it('confirms a successful apply', async () => {
+  // Everything on this screen is inert until the device restarts -- the
+  // firmware re-applies only the alarm settings live -- so a successful save
+  // ends in the restart offer rather than a toast claiming it took effect.
+  it('offers the restart after a successful apply', async () => {
     component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
     ledSvc.applyDeviceSettings.and.returnValue(of({}));
 
     await component.clickedApplyDeviceConfig();
 
-    expect(ledSvc.presentToast).toHaveBeenCalledWith('Settings applied to the device.', 2000);
+    expect(alertCtrl.create).toHaveBeenCalled();
+    const options = alertCtrl.create.calls.mostRecent().args[0];
+    expect(options?.header).toContain('Restart');
   });
 
-  it('does not claim success when the device refused the write', async () => {
+  it('does not offer a restart when the device refused the write', async () => {
     component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
     ledSvc.applyDeviceSettings.and.returnValue(throwError(() => ({ status: 400 })));
 
     await component.clickedApplyDeviceConfig();
 
-    expect(ledSvc.presentToast).not.toHaveBeenCalled();
+    expect(alertCtrl.create).not.toHaveBeenCalled();
     expect(component.enableSave).toBeTrue();
+  });
+
+  // Re-reading overwrites the form, and it happens on every tab re-entry and
+  // pull-to-refresh. Half-typed Wi-Fi credentials used to vanish silently.
+  it('asks before a refresh would discard unsaved edits', async () => {
+    component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
+    // Make the form dirty relative to what the device last confirmed.
+    await component.clickedRefreshDevice();
+    component.deviceConfig!.ServerAddress = 'http://changed.example.com';
+    expect(component.dirty).toBeTrue();
+    alertCtrl.create.calls.reset();
+
+    await component.clickedRefreshDevice();
+
+    const options = alertCtrl.create.calls.mostRecent().args[0];
+    expect(options?.header).toContain('Discard');
   });
 });

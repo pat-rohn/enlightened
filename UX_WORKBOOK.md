@@ -766,7 +766,12 @@ Done when:
       deleted independently.
 - [ ] A failed add says which address failed and why.
 
-### Phase 5 — Device configuration (secondary purpose)
+### Phase 5 — Device configuration (secondary purpose) ✅ Implemented
+
+> Landed in `79869ef`. `[F5]` (device-provided field metadata) not taken:
+> the app's own grouping is in `settings-view/device-fields.ts`. `[F4]` not
+> needed yet — every field on the screen requires a restart, so the blanket
+> statement is accurate.
 
 **Goal:** the fields an owner touches are findable; installer fields stay
 available without being in the way. Must serve sensor nodes as well as lamps.
@@ -802,7 +807,9 @@ Done when:
       does not, never does.
 - [ ] Leaving the screen with unsaved edits asks first.
 
-### Phase 6 — Light (tertiary purpose)
+### Phase 6 — Light (tertiary purpose) ✅ Implemented
+
+> Landed in `2708f39`.
 
 **Goal:** confirm the lamp works, and make the physical-button presets
 comprehensible. Not a remote.
@@ -932,6 +939,10 @@ Done when:
 | --- | --- | --- |
 | 2026-09-07 | — | Workbook created from a review of the app and the firmware HTTP contract. |
 | 2026-09-07 | — | Baseline recorded: lint 0 errors / 46 warnings, tests 18/18. U39 confirmed by the Ionic error in the test log. |
+| 2026-09-08 | 7 | README rewritten around the actual purpose, with screenshots regenerated from the running app against a fake device. A reusable screenshot harness lives in the session scratchpad (fake device + CDP driver); worth committing to `scripts/` if it earns its keep. |
+| 2026-09-08 | 2/4 | Firmware `[F2]` implemented: the device answers to `<SensorID>.local` and advertises `_enlightened._tcp`, so it is reachable by name today. Browsing for the service from the app still needs the native-plugin decision in question 1. |
+| 2026-09-08 | 6 | Light screen implemented: state and colour swatch first, labelled brightness and RGB with readouts, human mode names, the physical-button presets made explicit, and the armed-alarm warning given actions. |
+| 2026-09-08 | 5 | Device configuration implemented: grouped plain-language fields with help and units, installer fields behind a disclosure, secret state surfaced from `HasWiFiPassword`/`HasApiToken`, a restart offer after saving, a dirty guard, and Reset Wi-Fi moved to a danger zone that no longer clobbers `ServerAddress`. |
 | 2026-09-08 | 4 | Devices tab implemented: parallel reachability sweep, address-keyed identity, explicit primary device, verified add, per-device config on a child route, first-run card. Setup wizard, `[F2]` and `[F10]` still open. |
 | 2026-09-08 | 3 | Alarm screen implemented as the landing tab, on the new domain and codec. Firmware `[F1]`, `[F3]`, `[F9]`, `[F11]` implemented and building for ESP32 and ESP8266. Found and fixed a bootstrap gap the screenshot harness exposed: device selection had been each component's own `ngOnInit` job, so the new landing screen issued requests to `http://undefined/`. |
 | 2026-09-08 | 2 | Alarm domain and codec implemented (`time-of-day`, `alarm-schedule`, `alarm-codec`) with 36 TestBed-free specs. |

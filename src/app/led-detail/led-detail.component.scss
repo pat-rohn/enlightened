@@ -104,3 +104,9 @@ ion-range {
 .muted {
   opacity: 0.7;
 }
+
+/* The power button must not wrap to two lines when the state text is long. */
+.state-row ion-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

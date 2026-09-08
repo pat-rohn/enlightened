@@ -535,7 +535,7 @@ Each is a change in `esp-enlightened` that unblocks or simplifies app work.
 | --- | --- | --- | --- |
 | `[F1]` | Zero-pad and range-validate alarm times; emit `HH:MM`, reject out-of-range on parse (`configuration_codec.cpp:131-138`, `323-342`) | U23 — **blocking, highest severity.** A time picker cannot round-trip `6:5`, and an invalid time must fail loudly instead of silently becoming 00:00 on an alarm clock | 3 |
 | `[F3]` | `GET /api/status`: uptime, SSID, RSSI, IP, free heap, LED mode, alarm armed, next alarm timestamp, restart-required | U5, U26 — one cheap call behind the connection indicator and the "next alarm" line | 1 (basic), 3 (next alarm) |
-| `[F9]` | `/api/time` returns ISO-8601 with offset, **plus time-sync status and last-sync timestamp** | U26 — the device owns the alarm, so an unsynced or drifting device clock is the likeliest cause of a missed alarm and must be diagnosable | 1 / 3 |
+| `[F9]` | Time-sync status and a machine-readable device clock. **Implemented inside `/api/status` rather than by reshaping `/api/time`**: that endpoint returns free-form text which existing clients display as-is, so changing it would break them for no gain | U26 — the device owns the alarm, so an unsynced or drifting device clock is the likeliest cause of a missed alarm and must be diagnosable | 1 / 3 |
 | `[F11]` | Trigger the sunrise sequence on demand — a compressed test run (e.g. 30 s) that does not disturb the stored schedule | U29 — "Test alarm now" is how wiring, brightness and colour get verified without setting a 06:00 alarm and waiting | 3 |
 | `[F2]` | mDNS responder + service advertisement (`_enlightened._tcp`, `<SensorID>.local`) | U6 — powers "Scan network" in the device inventory | 4 |
 | `[F10]` | `POST /api/identify` — blink the strip for a few seconds | U6 — answers "which device is this?" during setup and in a multi-device inventory | 4 |
@@ -611,7 +611,11 @@ Risk: low. The Material→Ionic swap touches `[(ngModel)]`/`compareWith`
 plumbing in [led-detail.component.ts](src/app/led-detail/led-detail.component.ts);
 cover mode and level selection with specs before the swap.
 
-### Phase 1 — Connection and feedback
+### Phase 1 — Connection and feedback ✅ Implemented
+
+> Landed in `f7adefb` (typed errors), `776cde1` (`DeviceStore` and the
+> status row) and `c65f070` (save/refusal/discard feedback). `[F3]`/`[F9]`
+> are served by `/api/status`, added firmware-side in `8da1d4f`.
 
 **Goal:** the app always answers "am I talking to the device, and did that
 work?"
@@ -647,7 +651,11 @@ Done when:
 - [ ] Every write shows progress and a terminal state.
 - [ ] No component injects `HttpClient` or `Preferences`.
 
-### Phase 2 — Domain, codecs and stores
+### Phase 2 — Domain, codecs and stores 🟡 Partly implemented
+
+> Alarm slice landed in `a635a56` (time-of-day, schedule, codec). The
+> remaining slices — light and config domain, standalone migration, the
+> `ChangeDetectorRef` removal in `settings-view` — are still open.
 
 **Goal:** land the state and domain rings before redesigning screens, so each
 screen is rewritten once rather than twice.
@@ -678,7 +686,10 @@ Done when:
 - [ ] A screen opens from cache with an age label and reconciles afterwards.
 - [ ] Concurrent slider drags and a config save cannot interleave.
 
-### Phase 3 — Alarm (primary purpose)
+### Phase 3 — Alarm (primary purpose) ✅ Implemented
+
+> Landed in `e7ba8bf`, on firmware `[F1]` (`d35022f`) and `[F3]`/`[F9]`/`[F11]`
+> (`8da1d4f`).
 
 **Goal:** an alarm clock. It is obvious what will happen tomorrow morning, and
 whether the device agrees.
@@ -714,7 +725,11 @@ Done when:
       called out with what to do about it.
 - [ ] The alarm can be tested end to end without changing the schedule.
 
-### Phase 4 — Devices: inventory and setup
+### Phase 4 — Devices: inventory and setup 🟡 Partly implemented
+
+> Inventory, address keying, primary device and the first-run card landed in
+> `236ece6`. The full setup wizard, mDNS scanning `[F2]` and Identify `[F10]`
+> are still open.
 
 **Goal:** see which devices are up, add a new one without knowing its IP, and
 get a factory device onto Wi-Fi without reading firmware source.
@@ -917,6 +932,10 @@ Done when:
 | --- | --- | --- |
 | 2026-09-07 | — | Workbook created from a review of the app and the firmware HTTP contract. |
 | 2026-09-07 | — | Baseline recorded: lint 0 errors / 46 warnings, tests 18/18. U39 confirmed by the Ionic error in the test log. |
+| 2026-09-08 | 4 | Devices tab implemented: parallel reachability sweep, address-keyed identity, explicit primary device, verified add, per-device config on a child route, first-run card. Setup wizard, `[F2]` and `[F10]` still open. |
+| 2026-09-08 | 3 | Alarm screen implemented as the landing tab, on the new domain and codec. Firmware `[F1]`, `[F3]`, `[F9]`, `[F11]` implemented and building for ESP32 and ESP8266. Found and fixed a bootstrap gap the screenshot harness exposed: device selection had been each component's own `ngOnInit` job, so the new landing screen issued requests to `http://undefined/`. |
+| 2026-09-08 | 2 | Alarm domain and codec implemented (`time-of-day`, `alarm-schedule`, `alarm-codec`) with 36 TestBed-free specs. |
+| 2026-09-08 | 1 | Connection and feedback implemented: typed error classification, `DeviceStore`, a status row on every screen, busy states, Ionic confirmations, inline validation, save confirmation. |
 | 2026-09-07 | 3 | Correction: the sunrise **starts** at the alarm time and brightens over `SunriseLightTime` minutes; it does not finish at the alarm time. The earlier "fade starts 05:50" wording in the layout sketch, U25 and Phase 3 was wrong and is fixed. Added U27a on the exact-minute trigger. |
 | 2026-09-07 | 0 | Implemented. Angular Material, its prebuilt theme and the two Google Fonts links removed; selects moved to Ionic; action rows became real buttons with per-action busy state; `ion-title` section headers became `ion-list-header`; both broken refreshers moved to their pages; accessible names added to every icon-only control. Two visual checks (dark mode, refresh gesture) still want a device. |
 | 2026-09-07 | — | Scope settled: alarm clock first, configuration second, light control third; single primary device plus a read-only inventory. Layout retargeted to Alarm / Light / Devices, phases re-sequenced, `[F11]` added, `[F9]` extended with clock-sync status, questions 4 and 5 resolved. |

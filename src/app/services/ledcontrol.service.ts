@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
-import { Observable, throwError, firstValueFrom } from 'rxjs';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { catchError, timeout, tap } from 'rxjs/operators';
+import { Observable, throwError, firstValueFrom, of } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { catchError, map, timeout, tap } from 'rxjs/operators';
 
 import { LEDStatus, LEDStatusJSON } from '../ledstatus';
 import { DEFAULT_LED_STATUS } from '../ledstatus-mockup';
@@ -9,6 +9,7 @@ import { ToastController } from '@ionic/angular';
 import { DeviceSettings, Device } from '../settings';
 import { DeviceError, classifyDeviceError, describeDeviceError } from '../core/device-error';
 import { DeviceStore } from '../core/device.store';
+import { DeviceStatus, toDeviceStatus } from '../adapters/device-status';
 
 
 @Injectable({
@@ -25,6 +26,10 @@ export class LedcontrolService {
   firmwareDate?: Date;
   private useRawJson = false;
   private versionProbe: Promise<string> = Promise.resolve('');
+  // Capability flags rather than version comparisons at call sites. Undefined
+  // means "not asked yet"; false means this device answered 404 and the app
+  // should stop asking and fall back.
+  private hasStatusEndpoint?: boolean;
 
   constructor(
     private http: HttpClient,
@@ -38,6 +43,7 @@ export class LedcontrolService {
     this.currentDevice = currentDevice;
     console.log('ledcontrol:set device' + JSON.stringify(this.currentDevice));
     this.deviceStore.setDevice(currentDevice);
+    this.hasStatusEndpoint = undefined;
     this.versionProbe = this.probeFirmwareVersion();
   }
 
@@ -161,6 +167,41 @@ export class LedcontrolService {
     return device != null
       ? request.pipe(catchError(this.handleError<DeviceSettings>('Get Device Settings')))
       : this.track('Get Device Settings', request);
+  }
+
+  // GET /api/status, or undefined when the device does not serve it (any
+  // firmware older than 2026-09-07). Not an error: the caller falls back to
+  // /api/config plus /api/time.
+  getStatus(): Observable<DeviceStatus | undefined> {
+    if (this.hasStatusEndpoint === false) {
+      return of(undefined);
+    }
+    const url = "http://" + this.currentDevice?.Address + "/api/status";
+    return this.track('Get Status', this.http.get(url, this.requestOptions()).pipe(
+      timeout(2000),
+      map(body => {
+        this.hasStatusEndpoint = true;
+        return toDeviceStatus(body);
+      }),
+    )).pipe(
+      catchError((error: unknown) => {
+        // Only a 404 proves the endpoint is missing. A timeout means the device
+        // is unreachable, and must not permanently disable the capability.
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.hasStatusEndpoint = false;
+          return of(undefined);
+        }
+        return throwError(() => error);
+      }),
+    );
+  }
+
+  // Runs the sunrise now for a few seconds, leaving the schedule alone.
+  testAlarm(seconds = 30): Observable<unknown> {
+    const url = "http://" + this.currentDevice?.Address + "/api/alarm/test?seconds=" + seconds;
+    return this.track('Test Alarm', this.http.post(url, null, this.requestOptions()).pipe(
+      timeout(3000),
+    ));
   }
 
   getTime(): Observable<string> {

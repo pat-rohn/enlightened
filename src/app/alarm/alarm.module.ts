@@ -1,10 +1,10 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SunriseComponent } from './sunrise.component';
 import { FormsModule } from '@angular/forms';
-import { IonicModule } from '@ionic/angular'; 
 
+import { IonicModule } from '@ionic/angular';
 
+import { AlarmComponent } from './alarm.component';
 
 @NgModule({
   imports: [
@@ -12,7 +12,7 @@ import { IonicModule } from '@ionic/angular';
     FormsModule,
     IonicModule,
   ],
-  declarations: [SunriseComponent],
-  exports: [SunriseComponent]
+  declarations: [AlarmComponent],
+  exports: [AlarmComponent],
 })
-export class SunriseModule { }
+export class AlarmModule { }

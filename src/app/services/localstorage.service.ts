@@ -15,10 +15,26 @@ export class LocalstorageService {
     KnownDevices: [{ Name: "Default", Address: "192.168.4.1" }]
   };
 
+  /**
+   * Resolves once the stored device has been loaded and handed to the control
+   * service.
+   *
+   * Selecting the current device used to be every component's own job, done in
+   * its `ngOnInit`. Any screen that forgot -- or any screen reached first --
+   * would then issue requests against `http://undefined/`. Doing it once here,
+   * and letting callers await it, means a screen cannot load before the app
+   * knows which device it is talking to.
+   */
+  readonly ready: Promise<Settings>;
+
   constructor(
     private ledControlService: LedcontrolService,
   ) {
     console.log("Storage Service");
+    this.ready = this.readSettings().then(settings => {
+      this.ledControlService.setDevice(settings.CurrentDevice);
+      return settings;
+    });
   }
 
   async readSettings() {

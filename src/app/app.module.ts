@@ -10,7 +10,7 @@ import { AppComponent } from './app.component';
 import { LedDetailComponentModule } from './led-detail/led-detail.module';
 import { SettingsViewModule } from './settings-view/settings-view.module';
 import { FormsModule } from '@angular/forms';
-import { SunriseModule } from './sunrise/sunrise.module';
+import { AlarmModule } from './alarm/alarm.module';
 
 @NgModule({
   declarations: [AppComponent],
@@ -19,10 +19,10 @@ import { SunriseModule } from './sunrise/sunrise.module';
     AppRoutingModule,
     LedDetailComponentModule,
     SettingsViewModule,
-    SunriseModule,
+    AlarmModule,
     FormsModule,
   ],
-  exports: [LedDetailComponentModule, SettingsViewModule, SunriseModule],
+  exports: [LedDetailComponentModule, SettingsViewModule, AlarmModule],
   providers: [
     provideZonelessChangeDetection(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },

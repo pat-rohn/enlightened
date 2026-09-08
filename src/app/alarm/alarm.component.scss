@@ -1,0 +1,48 @@
+.summary {
+  margin: 12px;
+
+  h2 {
+    font-weight: 600;
+  }
+
+  .armed-row {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+  }
+}
+
+.detail {
+  display: block;
+  padding: 4px 16px 12px;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.warning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 0 0;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.inactive {
+  opacity: 0.55;
+}
+
+.wrap {
+  white-space: normal;
+}
+
+/* A start-slotted toggle sits flush against the label without this. */
+ion-toggle[slot="start"] {
+  margin-inline-end: 16px;
+}

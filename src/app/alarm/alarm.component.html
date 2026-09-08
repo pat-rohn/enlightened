@@ -1,0 +1,162 @@
+<div *ngIf="schedule() as alarm; else loading">
+  <!-- What happens next, stated outright: the whole point of the screen. -->
+  <ion-card class="summary">
+    <ion-card-content>
+      <ion-item lines="none" class="armed-row">
+        <ion-label>
+          <h2>Sunrise alarm</h2>
+          <p *ngIf="alarm.armed && next()">
+            Next: {{ weekdayName(next()!.weekday) }}
+            {{ formatClockTime(next()!.at) }} · {{ nextRelative() }}
+          </p>
+          <p *ngIf="alarm.armed && !next()">
+            No day is switched on, so no alarm will go off.
+          </p>
+          <p *ngIf="!alarm.armed">Off — no alarm will go off.</p>
+        </ion-label>
+        <ion-toggle
+          slot="end"
+          aria-label="Arm the sunrise alarm"
+          [checked]="alarm.armed"
+          (ionChange)="onArmedChange($event.detail.checked)"
+        ></ion-toggle>
+      </ion-item>
+
+      <!-- The light starts dark AT the alarm time and brightens from there,
+           so the useful second fact is when it is fully bright. -->
+      <p class="detail" *ngIf="alarm.armed && next()">
+        The light starts dark at {{ formatClockTime(next()!.at) }} and is fully
+        bright by {{ formatClockTime(next()!.fullBrightnessAt) }}.
+      </p>
+
+      <ion-note class="warning" color="danger" *ngIf="clockWarning().message">
+        <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+        {{ clockWarning().message }}
+      </ion-note>
+
+      <ion-note class="warning" color="warning" *ngIf="unreadableDays().length > 0">
+        <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+        The device sent an unreadable time for {{ unreadableDaysText() }}. Set it
+        again and save.
+      </ion-note>
+
+      <ion-note class="warning" color="success" *ngIf="running()">
+        <ion-icon name="sunny-outline" aria-hidden="true"></ion-icon>
+        A sunrise is running right now.
+      </ion-note>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-list-header>
+    <ion-label>Days</ion-label>
+  </ion-list-header>
+
+  <div class="presets">
+    <ion-button size="small" fill="outline" (click)="applyWorkdays()">Mon–Fri</ion-button>
+    <ion-button size="small" fill="outline" (click)="applyWeekend()">Sat–Sun</ion-button>
+    <ion-button size="small" fill="outline" (click)="applyEveryDay()">Every day</ion-button>
+  </div>
+
+  <ion-item *ngFor="let weekday of weekdays">
+    <ion-toggle
+      slot="start"
+      [attr.aria-label]="weekdayLabels[weekday]"
+      [checked]="isDayActive(weekday)"
+      (ionChange)="onDayActiveChange(weekday, $event.detail.checked)"
+    ></ion-toggle>
+    <ion-label [class.inactive]="!isDayActive(weekday)">
+      {{ weekdayLabels[weekday] }}
+    </ion-label>
+    <ion-button
+      *ngIf="isDayActive(weekday)"
+      slot="end"
+      fill="outline"
+      size="default"
+      [attr.aria-label]="'Change the alarm time for ' + weekdayLabels[weekday]"
+      (click)="openTimePicker(weekday)"
+    >
+      {{ dayTime(weekday) }}
+    </ion-button>
+    <ion-note *ngIf="!isDayActive(weekday)" slot="end">off</ion-note>
+  </ion-item>
+
+  <!-- One picker, opened for whichever day is being edited. Giving each row its
+       own [keepContentsMounted] modal would mount seven wheel pickers up front. -->
+  <ion-modal
+    [isOpen]="editingDay() !== undefined"
+    (ionModalDidDismiss)="closeTimePicker()"
+  >
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{{ weekdayName(editingDay()) }}</ion-title>
+          <ion-buttons slot="end">
+            <ion-button (click)="closeTimePicker()">Done</ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content>
+        <ion-datetime
+          presentation="time"
+          [preferWheel]="true"
+          [showDefaultButtons]="false"
+          [value]="editingDayIso()"
+          (ionChange)="onDayTimeChange(editingDay(), $event.detail.value)"
+        ></ion-datetime>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+
+  <div class="presets">
+    <ion-button size="small" fill="clear" (click)="applyFirstTimeToAll()">
+      Use the same time every day
+    </ion-button>
+  </div>
+
+  <ion-list-header>
+    <ion-label>Sunrise length</ion-label>
+  </ion-list-header>
+
+  <ion-item>
+    <ion-input
+      type="number"
+      label="Minutes to reach full brightness"
+      labelPlacement="stacked"
+      inputmode="numeric"
+      min="1"
+      max="120"
+      ngDefaultControl
+      [value]="alarm.durationMinutes"
+      (ionChange)="onDurationChange($event.detail.value)"
+    ></ion-input>
+  </ion-item>
+  <ion-note class="detail">
+    The light starts dark at the alarm time and brightens over this many
+    minutes.
+  </ion-note>
+
+  <div class="action-bar">
+    <ion-button [disabled]="!canSave()" (click)="onSave()">
+      <ion-spinner *ngIf="status() === 'saving'" slot="start" name="dots"></ion-spinner>
+      <ion-icon *ngIf="status() !== 'saving'" slot="start" name="save"></ion-icon>
+      {{ dirty() ? 'Save alarm' : 'Saved' }}
+    </ion-button>
+    <ion-button fill="outline" [disabled]="busy()" (click)="onTest()">
+      <ion-icon slot="start" name="play-outline"></ion-icon>
+      Test alarm now
+    </ion-button>
+  </div>
+</div>
+
+<ng-template #loading>
+  <ion-item lines="none" *ngIf="status() === 'loading'">
+    <ion-spinner slot="start" name="dots"></ion-spinner>
+    <ion-label>Reading the alarm from the device…</ion-label>
+  </ion-item>
+  <ion-item lines="none" *ngIf="status() === 'failed'">
+    <ion-label class="wrap">
+      <h2>No alarm settings yet</h2>
+      <p>The device has not sent its alarm settings. Pull down to try again.</p>
+    </ion-label>
+  </ion-item>
+</ng-template>

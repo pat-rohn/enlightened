@@ -1,0 +1,28 @@
+.setup {
+  margin: 12px;
+
+  p {
+    white-space: normal;
+    line-height: 1.45;
+  }
+}
+
+.wrap {
+  white-space: normal;
+}
+
+.muted {
+  opacity: 0.7;
+}
+
+.add-error {
+  display: block;
+  padding: 4px 16px 0;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+ion-badge {
+  margin-inline-start: 8px;
+  vertical-align: middle;
+}

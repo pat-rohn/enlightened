@@ -1,9 +1,15 @@
 
 
 export interface Device {
+  /** Identity: two devices can share a Name, never an address. */
   Address: string;
   Name: string;
   ApiToken?: string;
+  /**
+   * When this device last answered, so the inventory can say "last answered
+   * 3 days ago" instead of only "offline".
+   */
+  LastSeenIso?: string;
 }
 
 export interface Settings {

@@ -1,0 +1,195 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+import { LedcontrolService } from '../services/ledcontrol.service';
+import { LocalstorageService } from '../services/localstorage.service';
+import { Device, Settings } from '../settings';
+
+export type ReachabilityState = 'unknown' | 'checking' | 'online' | 'offline';
+
+export interface InventoryEntry {
+  readonly device: Device;
+  readonly state: ReachabilityState;
+  /** Name the device reports for itself, which may differ from the stored one. */
+  readonly reportedName?: string;
+  readonly firmware?: string;
+  readonly lastSeen?: Date;
+  /** Zero means it is a sensor node rather than a lamp. */
+  readonly ledCount?: number;
+}
+
+/**
+ * The known devices and whether each one is answering.
+ *
+ * Deliberately not session machinery: this is a one-shot parallel sweep with
+ * short timeouts, read-only, no write queue and no polling. Only the primary
+ * device gets the full treatment.
+ *
+ * Devices are keyed by address, not by name. Name is the firmware's `SensorID`,
+ * which defaults to `Test1` and which two devices can easily share — matching
+ * on it made two such devices collide and lost a device's stored token when it
+ * was renamed.
+ */
+@Injectable({ providedIn: 'root' })
+export class DeviceInventoryStore {
+  private readonly service = inject(LedcontrolService);
+  private readonly storage = inject(LocalstorageService);
+
+  private readonly _entries = signal<readonly InventoryEntry[]>([]);
+  private readonly _primaryAddress = signal<string | undefined>(undefined);
+  private readonly _sweeping = signal(false);
+  private readonly _adding = signal(false);
+
+  readonly entries = this._entries.asReadonly();
+  readonly sweeping = this._sweeping.asReadonly();
+  readonly adding = this._adding.asReadonly();
+  readonly primaryAddress = this._primaryAddress.asReadonly();
+
+  readonly online = computed(() => this._entries().filter((e) => e.state === 'online'));
+  readonly offline = computed(() => this._entries().filter((e) => e.state !== 'online'));
+  readonly hasAnyDevice = computed(() => this._entries().length > 0);
+
+  /** True until any device has ever answered — the app's first-run condition. */
+  readonly neverConnected = computed(() =>
+    this._entries().every((entry) => entry.lastSeen == null));
+
+  async load(): Promise<void> {
+    const settings = await this.storage.ready;
+    this.adopt(settings);
+  }
+
+  private adopt(settings: Settings): void {
+    this._primaryAddress.set(settings.CurrentDevice?.Address);
+    this._entries.set(settings.KnownDevices.map((device) => ({
+      device,
+      state: 'unknown' as ReachabilityState,
+      lastSeen: device.LastSeenIso ? new Date(device.LastSeenIso) : undefined,
+    })));
+  }
+
+  /**
+   * Asks every known device whether it is there, all at once.
+   *
+   * Parallel because a household with five devices, four of them off, would
+   * otherwise take four timeouts before showing anything useful.
+   */
+  async sweep(): Promise<void> {
+    if (this._sweeping()) return;
+    this._sweeping.set(true);
+    this._entries.update((entries) =>
+      entries.map((entry) => ({ ...entry, state: 'checking' as ReachabilityState })));
+
+    const probes = this._entries().map(async (entry): Promise<InventoryEntry> => {
+      try {
+        const config = await firstValueFrom(this.service.getDeviceSettings(entry.device));
+        return {
+          ...entry,
+          state: 'online',
+          reportedName: config?.SensorID,
+          ledCount: config?.NumberOfLEDs,
+          lastSeen: new Date(),
+        };
+      } catch {
+        // Keep the previous lastSeen: "last answered 3 days ago" is the useful
+        // thing to show for a device that is off.
+        return { ...entry, state: 'offline' };
+      }
+    });
+
+    const results = await Promise.all(probes);
+    this._entries.set(results);
+    this._sweeping.set(false);
+    await this.persist();
+  }
+
+  /**
+   * Adds a device by address, but only if something actually answers there.
+   *
+   * Returns the reason it failed, or undefined on success. Storing an address
+   * that never answered is how the fabricated `192.168.4.1` default came to sit
+   * in the list looking like a configured device.
+   */
+  async add(address: string): Promise<string | undefined> {
+    const trimmed = address.trim();
+    if (!isValidDeviceAddress(trimmed)) {
+      return 'That does not look like an address. Use something like 192.168.1.42 or a hostname.';
+    }
+    if (this._entries().some((entry) => entry.device.Address === trimmed)) {
+      return 'That address is already in the list.';
+    }
+
+    this._adding.set(true);
+    try {
+      const probe: Device = { Name: 'Unknown', Address: trimmed };
+      const config = await firstValueFrom(this.service.getDeviceSettings(probe));
+      const device: Device = {
+        Name: config?.SensorID || trimmed,
+        Address: trimmed,
+        LastSeenIso: new Date().toISOString(),
+      };
+      this._entries.update((entries) => [...entries, {
+        device,
+        state: 'online',
+        reportedName: config?.SensorID,
+        ledCount: config?.NumberOfLEDs,
+        lastSeen: new Date(),
+      }]);
+      // The first device to answer becomes the primary one, so a fresh install
+      // does not leave every screen pointing at nothing.
+      if (this._primaryAddress() == null || this._entries().length === 1) {
+        this._primaryAddress.set(trimmed);
+      }
+      await this.persist();
+      return undefined;
+    } catch {
+      return `Nothing answered at ${trimmed}. Check the address and that the device is powered on.`;
+    } finally {
+      this._adding.set(false);
+    }
+  }
+
+  async remove(address: string): Promise<void> {
+    this._entries.update((entries) =>
+      entries.filter((entry) => entry.device.Address !== address));
+
+    if (this._primaryAddress() === address) {
+      this._primaryAddress.set(this._entries()[0]?.device.Address);
+    }
+    await this.persist();
+  }
+
+  async setPrimary(address: string): Promise<void> {
+    if (!this._entries().some((entry) => entry.device.Address === address)) return;
+    this._primaryAddress.set(address);
+    await this.persist();
+  }
+
+  entryFor(address: string): InventoryEntry | undefined {
+    return this._entries().find((entry) => entry.device.Address === address);
+  }
+
+  /**
+   * Writes the list back, carrying the API token and last-seen time with each
+   * address so neither is lost when a device is renamed.
+   */
+  private async persist(): Promise<void> {
+    const entries = this._entries();
+    const devices: Device[] = entries.map((entry) => ({
+      ...entry.device,
+      Name: entry.reportedName || entry.device.Name,
+      LastSeenIso: entry.lastSeen?.toISOString() ?? entry.device.LastSeenIso,
+    }));
+
+    const primary = devices.find((device) => device.Address === this._primaryAddress())
+      ?? devices[0];
+    if (primary == null) return;
+
+    await this.storage.writeSettings({ CurrentDevice: primary, KnownDevices: devices });
+    this._entries.set(entries.map((entry, index) => ({ ...entry, device: devices[index] })));
+  }
+}
+
+/** IPv4, IPv4:port, or a plain hostname. No schemes, no whitespace. */
+export function isValidDeviceAddress(address: string): boolean {
+  return /^[a-zA-Z0-9._-]+(:\d{1,5})?$/.test(address);
+}

@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { ViewWillEnter } from '@ionic/angular';
-import { SettingsViewComponent } from '../settings-view/settings-view.component';
+import { DevicesComponent } from '../devices/devices.component';
 
 @Component({
   standalone: false,
@@ -10,16 +10,16 @@ import { SettingsViewComponent } from '../settings-view/settings-view.component'
   styleUrls: ['tab3.page.scss']
 })
 export class Tab3Page implements ViewWillEnter {
-  @ViewChild(SettingsViewComponent) private view?: SettingsViewComponent;
+  @ViewChild(DevicesComponent) private devices?: DevicesComponent;
   private firstEnter = true;
 
-  // Ionic caches tab pages, so ngOnInit only runs once. Refetch the device
-  // config on every re-entry so the form reflects the device's live state.
+  // Ionic caches tab pages, so ngOnInit only runs once. Re-check reachability
+  // on every re-entry: a device may have come or gone since last time.
   ionViewWillEnter(): void {
     if (this.firstEnter) {
-      this.firstEnter = false; // initial load is handled by the component's ngOnInit
+      this.firstEnter = false; // initial sweep is handled by the component
       return;
     }
-    this.view?.clickedRefreshDevice();
+    this.devices?.onRefresh();
   }
 }

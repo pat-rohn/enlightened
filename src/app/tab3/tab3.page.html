@@ -1,23 +1,13 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>
-      Settings
-    </ion-title>
+    <ion-title>Devices</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <ion-refresher slot="fixed" (ionRefresh)="view.handleRefresh($event)">
+  <ion-refresher slot="fixed" (ionRefresh)="devices.handleRefresh($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <ion-header collapse="condense">
-    <ion-toolbar>
-      <ion-title size="large">Settings</ion-title>
-    </ion-toolbar>
-  </ion-header>
-
-  <app-device-status (retry)="view.clickedRefreshDevice()"></app-device-status>
-
-  <app-settings-view #view></app-settings-view>
+  <app-devices #devices></app-devices>
 </ion-content>

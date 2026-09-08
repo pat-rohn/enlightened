@@ -1,0 +1,138 @@
+<div>
+  <!-- First run: nothing has ever answered, so say what to do rather than
+       showing a list of things that do not work. -->
+  <ion-card *ngIf="showSetupHint()" class="setup">
+    <ion-card-header>
+      <ion-card-title>Set up your first device</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <p>
+        A new device makes its own Wi-Fi network. On your phone, join the
+        network <strong>Enlighted</strong> with the password
+        <strong>enlighten-me</strong>, then add the device at
+        <strong>192.168.4.1</strong> below.
+      </p>
+      <p>
+        Once it is added, open it and enter your home Wi-Fi details, then
+        restart it.
+      </p>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-list-header>
+    <ion-label>Online</ion-label>
+    <ion-spinner *ngIf="sweeping()" name="dots"></ion-spinner>
+  </ion-list-header>
+
+  <ion-item *ngIf="online().length === 0 && !sweeping()" lines="none">
+    <ion-label class="wrap muted">
+      No device is answering right now.
+    </ion-label>
+  </ion-item>
+
+  <ion-item *ngFor="let entry of online()" button (click)="openConfig(entry)">
+    <ion-icon slot="start" name="ellipse" color="success" aria-hidden="true"></ion-icon>
+    <ion-label class="wrap">
+      <h2>
+        {{ entry.device.Name }}
+        <ion-badge *ngIf="isPrimary(entry)" color="primary">primary</ion-badge>
+      </h2>
+      <p>{{ entry.device.Address }}<ng-container *ngIf="roleOf(entry)"> · {{ roleOf(entry) }}</ng-container></p>
+    </ion-label>
+    <ion-button
+      slot="end"
+      fill="clear"
+      size="small"
+      [attr.aria-label]="'Make ' + entry.device.Name + ' the primary device'"
+      *ngIf="!isPrimary(entry)"
+      (click)="onSetPrimary(entry); $event.stopPropagation()"
+    >
+      <ion-icon slot="icon-only" name="star-outline"></ion-icon>
+    </ion-button>
+    <ion-button
+      slot="end"
+      fill="clear"
+      size="small"
+      color="danger"
+      [attr.aria-label]="'Remove ' + entry.device.Name"
+      (click)="confirmRemove(entry); $event.stopPropagation()"
+    >
+      <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+    </ion-button>
+  </ion-item>
+
+  <ng-container *ngIf="offline().length > 0">
+    <ion-list-header>
+      <ion-label>Not answering</ion-label>
+    </ion-list-header>
+
+    <ion-item *ngFor="let entry of offline()" button (click)="openConfig(entry)">
+      <ion-icon
+        slot="start"
+        [name]="entry.state === 'checking' ? 'ellipse-outline' : 'alert-circle-outline'"
+        color="medium"
+        aria-hidden="true"
+      ></ion-icon>
+      <ion-label class="wrap muted">
+        <h2>
+          {{ entry.device.Name }}
+          <ion-badge *ngIf="isPrimary(entry)" color="medium">primary</ion-badge>
+        </h2>
+        <p>{{ entry.device.Address }} · {{ lastSeenText(entry) }}</p>
+      </ion-label>
+      <!-- Offered here too: a bedroom lamp that happens to be unplugged is
+           still the device that should carry the alarm. -->
+      <ion-button
+        slot="end"
+        fill="clear"
+        size="small"
+        [attr.aria-label]="'Make ' + entry.device.Name + ' the primary device'"
+        *ngIf="!isPrimary(entry)"
+        (click)="onSetPrimary(entry); $event.stopPropagation()"
+      >
+        <ion-icon slot="icon-only" name="star-outline"></ion-icon>
+      </ion-button>
+      <ion-button
+        slot="end"
+        fill="clear"
+        size="small"
+        color="danger"
+        [attr.aria-label]="'Remove ' + entry.device.Name"
+        (click)="confirmRemove(entry); $event.stopPropagation()"
+      >
+        <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+      </ion-button>
+    </ion-item>
+  </ng-container>
+
+  <ion-list-header>
+    <ion-label>Add a device</ion-label>
+  </ion-list-header>
+
+  <ion-item>
+    <ion-input
+      type="text"
+      label="Address"
+      labelPlacement="stacked"
+      placeholder="192.168.4.1"
+      autocapitalize="off"
+      inputmode="url"
+      ngDefaultControl
+      [value]="newAddress()"
+      (ionInput)="onAddressInput($event.detail.value)"
+    ></ion-input>
+  </ion-item>
+  <ion-note *ngIf="addError()" color="danger" class="add-error">{{ addError() }}</ion-note>
+
+  <div class="action-bar">
+    <ion-button [disabled]="adding() || newAddress().trim().length === 0" (click)="onAdd()">
+      <ion-spinner *ngIf="adding()" slot="start" name="dots"></ion-spinner>
+      <ion-icon *ngIf="!adding()" slot="start" name="add"></ion-icon>
+      Connect
+    </ion-button>
+    <ion-button fill="outline" [disabled]="sweeping()" (click)="onRefresh()">
+      <ion-icon slot="start" name="refresh"></ion-icon>
+      Check all again
+    </ion-button>
+  </div>
+</div>

@@ -1,47 +1,7 @@
+<!-- The device list, adding and removing live on the Devices screen, which
+     owns device identity. This view is one device's configuration. -->
 <div>
   <div *ngIf="settings">
-    <ion-list-header>
-      <ion-label>Address</ion-label>
-    </ion-list-header>
-    <ion-item>
-      <ion-select
-        [compareWith]="compareDevice"
-        placeholder="Select Device"
-        [(ngModel)]="this.connectedDevice"
-        (ionChange)="onSelect()"
-      >
-        <ion-select-option
-          *ngFor="let item of settings.KnownDevices"
-          [value]="item"
-          >{{ item.Name }} ({{ item.Address }})
-        </ion-select-option>
-      </ion-select>
-    </ion-item>
-    <ion-item>
-      <ion-input
-        type="text"
-        ngDefaultControl
-        placeholder="New Device Address"
-        text-right
-
-        (ionBlur)="onAddressChanged($event)"
-      ></ion-input>
-    </ion-item>
-    <ion-list-header>
-      <ion-label>Known Devices</ion-label>
-    </ion-list-header>
-    <ion-item *ngFor="let item of settings.KnownDevices">
-      <ion-label>{{ item.Name }} ({{ item.Address }})</ion-label>
-      <ion-button
-        slot="end"
-        fill="clear"
-        color="danger"
-        (click)="confirmRemoveDevice(item)"
-        [attr.aria-label]="'Remove ' + item.Name"
-      >
-        <ion-icon slot="icon-only" name="trash"></ion-icon>
-      </ion-button>
-    </ion-item>
     <ion-list-header>
       <ion-label>Device Settings</ion-label>
     </ion-list-header>

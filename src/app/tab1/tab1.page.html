@@ -1,8 +1,6 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>
-      LED Status
-    </ion-title>
+    <ion-title>Light</ion-title>
   </ion-toolbar>
 </ion-header>
 
@@ -11,14 +9,7 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <ion-header collapse="condense">
-    <ion-toolbar>
-      <ion-title size="large">LED</ion-title>
-    </ion-toolbar>
-  </ion-header>
-
   <app-device-status (retry)="led.onRefresh()"></app-device-status>
 
   <app-led-detail #led></app-led-detail>
-
 </ion-content>

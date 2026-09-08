@@ -3,42 +3,104 @@ ion-range {
   --bar-height: 8px;
   --bar-border-radius: 8px;
   --knob-background: #706a6c;
-  --knob-size: 40px;
+  --knob-size: 32px;
+
+  padding-inline: 8px;
 }
-.slider_brightness{
+
+.slider_brightness {
   --bar-background-active: #706a6c;
   --knob-background: #706a6c;
 }
-.slider_red{
+.slider_red {
   --bar-background-active: #d60857;
   --knob-background: #d60857;
-
 }
-.slider_green{
+.slider_green {
   --bar-background-active: #00cc1b;
   --knob-background: #00cc1b;
-
 }
-.slider_blue{
+.slider_blue {
   --bar-background-active: #070be7;
   --knob-background: #070be7;
 }
-h1 {
-  text-align: center;
+
+.channel {
+  min-width: 3.5rem;
+  font-size: 0.85rem;
 }
-h2 {
-  text-align: center;
+
+.state {
+  margin: 12px;
+
+  h2 {
+    font-weight: 600;
+    margin: 0;
+  }
 }
-p {
-  text-align: center;
+
+.state-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-div {
-  text-align: center;
+
+.state-text {
+  flex: 1 1 auto;
 }
-.table_center {
-  margin-left: auto;
-  margin-right: auto;
+
+/* A real colour preview: nothing on the old screen showed the result. */
+.swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--ion-color-step-300, #cccccc);
+  flex: 0 0 auto;
 }
-button {
-  width: 160px;
+
+.swatch--off {
+  background:
+    linear-gradient(45deg, transparent 46%, var(--ion-color-step-400, #999) 46%,
+      var(--ion-color-step-400, #999) 54%, transparent 54%);
+}
+
+.swatch--small {
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 12px;
+}
+
+.alarm-note {
+  margin-top: 12px;
+
+  ion-note {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    white-space: normal;
+    font-size: 0.85rem;
+  }
+}
+
+.alarm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.section-help {
+  display: block;
+  padding: 0 16px 8px;
+  font-size: 0.8rem;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.wrap {
+  white-space: normal;
+}
+
+.muted {
+  opacity: 0.7;
 }

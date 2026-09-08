@@ -1,64 +1,81 @@
-<div>
-  <div *ngIf="ledStatus() && settings()">
-    <ion-item>
-      <ion-label>Device Name</ion-label>
-      <ion-input
-        *ngIf="deviceSettings()"
-        type="text"
-        [ngModel]="deviceSettings()?.SensorID"
-        readonly
-        text-middle
-      >
-      </ion-input>
-    </ion-item>
-    <div *ngIf="deviceSettings()?.SunriseSettings?.IsActivated">
-      <ion-item>
-        <ion-icon name="warning-outline" style="padding: 30px"></ion-icon>
-        <ion-label color="warning">Sunrise Alarm is active </ion-label>
-      </ion-item>
-    </div>
-    <div>
-      <ion-button aria-label="Toggle the light on or off" (click)="onPower()">
-        <ion-icon name="power" slot="icon-only" size="large"></ion-icon>
-      </ion-button>
-      <ion-button aria-label="Pick a random colour" (click)="onChangeColor()">
-        <ion-icon
-          name="repeat-outline"
-          slot="icon-only"
-          size="large"
-        ></ion-icon>
-      </ion-button>
-    </div>
-    <div *ngIf="deviceSettings() && !deviceSettings()!.SunriseSettings.IsActivated">
-      <ion-item>
-        <ion-select
-          label="Mode"
-          interface="popover"
-          [ngModel]="ledStatus().mode"
-          [compareWith]="compareFn"
-          (ionChange)="onSelectChange($event.detail.value)"
+<div *ngIf="deviceSettings(); else noDevice">
+  <!-- State before controls: what the light is doing right now. -->
+  <ion-card class="state">
+    <ion-card-content>
+      <div class="state-row">
+        <div
+          class="swatch"
+          [style.background]="isOn() ? swatch() : 'transparent'"
+          [class.swatch--off]="!isOn()"
+          aria-hidden="true"
+        ></div>
+        <div class="state-text">
+          <h2>{{ isOn() ? 'On' : 'Off' }}</h2>
+          <!-- When the light is off the mode is "Off" too, so repeating it
+               here would just say the same word twice. -->
+          <p *ngIf="isOn()">{{ modeLabel() }} · {{ ledStatus().brightness }}% brightness</p>
+          <p *ngIf="!isOn()" class="muted">Nothing is lit right now.</p>
+        </div>
+        <ion-button
+          [fill]="isOn() ? 'solid' : 'outline'"
+          [attr.aria-label]="isOn() ? 'Turn the light off' : 'Turn the light on'"
+          (click)="onPower()"
         >
-          <ion-select-option *ngFor="let mode of ledModes" [value]="mode">
-            {{ mode.label }}
-          </ion-select-option>
-        </ion-select>
-      </ion-item>
-    </div>
+          <ion-icon slot="start" name="power"></ion-icon>
+          {{ isOn() ? 'Turn off' : 'Turn on' }}
+        </ion-button>
+      </div>
 
-    <div *ngIf="deviceSettings()?.SunriseSettings">
+      <!-- The armed alarm takes the light over, so say so once and offer a way
+           out rather than leaving a warning with nothing to act on. -->
+      <div class="alarm-note" *ngIf="alarmArmed()">
+        <ion-note color="warning">
+          <ion-icon name="alarm-outline" aria-hidden="true"></ion-icon>
+          The sunrise alarm is armed, so it controls the light.
+        </ion-note>
+        <div class="alarm-actions">
+          <ion-button size="small" fill="outline" (click)="openAlarm()">Open alarm</ion-button>
+          <ion-button size="small" fill="clear" color="warning" (click)="disarmAlarm()">
+            Turn alarm off
+          </ion-button>
+        </div>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-item *ngIf="!hasLeds()" lines="none">
+    <ion-label class="wrap muted">
+      This device has no light strip configured, so these controls do nothing.
+      Set the number of LEDs in its settings.
+    </ion-label>
+  </ion-item>
+
+  <ng-container *ngIf="hasLeds()">
+    <ion-list-header>
+      <ion-label>Brightness</ion-label>
+    </ion-list-header>
+    <ion-item lines="none">
       <ion-range
         class="slider_brightness"
+        aria-label="Brightness"
         [value]="ledStatus().brightness"
         (ionInput)="onColorInput('brightness', $event)"
         (ionKnobMoveEnd)="onSliderEnd()"
         [pinFormatter]="pinFormatter"
         [pin]="true"
       >
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        <ion-icon slot="start" name="contrast-outline" aria-hidden="true"></ion-icon>
+        <ion-note slot="end">{{ ledStatus().brightness }}%</ion-note>
       </ion-range>
+    </ion-item>
 
+    <ion-list-header>
+      <ion-label>Colour</ion-label>
+    </ion-list-header>
+    <ion-item lines="none">
       <ion-range
         class="slider_red"
+        aria-label="Red"
         max="255"
         [value]="ledStatus().red"
         (ionInput)="onColorInput('red', $event)"
@@ -66,11 +83,14 @@
         [pinFormatter]="colorPin"
         [pin]="true"
       >
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        <ion-label slot="start" class="channel">Red</ion-label>
+        <ion-note slot="end">{{ ledStatus().red }}</ion-note>
       </ion-range>
-
+    </ion-item>
+    <ion-item lines="none">
       <ion-range
         class="slider_green"
+        aria-label="Green"
         max="255"
         [value]="ledStatus().green"
         (ionInput)="onColorInput('green', $event)"
@@ -78,11 +98,14 @@
         [pinFormatter]="colorPin"
         [pin]="true"
       >
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        <ion-label slot="start" class="channel">Green</ion-label>
+        <ion-note slot="end">{{ ledStatus().green }}</ion-note>
       </ion-range>
-
+    </ion-item>
+    <ion-item lines="none">
       <ion-range
         class="slider_blue"
+        aria-label="Blue"
         max="255"
         [value]="ledStatus().blue"
         (ionInput)="onColorInput('blue', $event)"
@@ -90,52 +113,95 @@
         [pinFormatter]="colorPin"
         [pin]="true"
       >
-        <ion-icon slot="end" name="sunny-outline"></ion-icon>
+        <ion-label slot="start" class="channel">Blue</ion-label>
+        <ion-note slot="end">{{ ledStatus().blue }}</ion-note>
       </ion-range>
-      <div>
-        <ion-button aria-label="Simulate a press of physical button 1" (click)="onButton1()">
-          <ion-icon name="bulb-outline" slot="icon-only" size="large"></ion-icon>
-        </ion-button>
-        <ion-button aria-label="Simulate a press of physical button 2" (click)="onButton2()">
-          <ion-icon name="bulb-outline" slot="icon-only" size="large"></ion-icon>
-        </ion-button>
-      </div>
-      <div>
-        <ion-item>
-          <ion-label>Activate Level Config</ion-label>
-          <ion-checkbox [(ngModel)]="activeLevelConfiguration"></ion-checkbox>
-        </ion-item>
-        <div *ngIf="activeLevelConfiguration">
-          <ion-item>
-            <ion-select
-              label="Light Level"
-              interface="popover"
-              [(ngModel)]="selectedLevel"
-              [compareWith]="compareLevelFn"
-              (ionChange)="onSelectLevel($event.detail.value)"
-            >
-              <ion-select-option *ngFor="let level of lightLevels" [value]="level">
-                {{ level.label }}
-              </ion-select-option>
-            </ion-select>
-          </ion-item>
-        </div>
+    </ion-item>
 
-        <br />
-      </div>
-
-      <div *ngIf="activeLevelConfiguration">
-        <ion-button aria-label="Save this colour to the selected light level" (click)="onSaveColor()">
-          <ion-icon name="save" slot="icon-only" size="large"></ion-icon>
-        </ion-button>
-      </div>
-    </div>
-    <hr />
     <ion-item>
-      <ion-label color="medium">{{ ledStatus().message }}</ion-label>
+      <ion-select
+        label="Mode"
+        interface="popover"
+        [ngModel]="ledStatus().mode"
+        [compareWith]="compareFn"
+        (ionChange)="onSelectChange($event.detail.value)"
+      >
+        <ion-select-option *ngFor="let mode of ledModes" [value]="mode">
+          {{ modeLabels[mode.id] }}
+        </ion-select-option>
+      </ion-select>
     </ion-item>
-    <ion-item lines="none">
-      <ion-note slot="end" style="font-size: 0.7rem">build {{ version }}</ion-note>
+
+    <!-- The real purpose of this screen: the colours the wall buttons use. -->
+    <ion-list-header>
+      <ion-label>Physical button presets</ion-label>
+    </ion-list-header>
+    <ion-note class="section-help">
+      The buttons wired to the device cycle through these three colours. Tap one
+      to see it on the strip, or store what is on screen now.
+    </ion-note>
+
+    <ion-item *ngFor="let preset of presets">
+      <div
+        class="swatch swatch--small"
+        slot="start"
+        [style.background]="presetColor(preset)"
+        aria-hidden="true"
+      ></div>
+      <ion-label>{{ preset.label }}</ion-label>
+      <ion-button
+        slot="end"
+        size="small"
+        fill="clear"
+        [disabled]="!presetIsSet(preset)"
+        [attr.aria-label]="'Show the ' + preset.label + ' preset on the light'"
+        (click)="previewPreset(preset)"
+      >
+        Show
+      </ion-button>
+      <ion-button
+        slot="end"
+        size="small"
+        fill="outline"
+        [attr.aria-label]="'Store the current colour as the ' + preset.label + ' preset'"
+        (click)="savePreset(preset)"
+      >
+        Store
+      </ion-button>
     </ion-item>
-  </div>
+
+    <ion-list-header>
+      <ion-label>Test the wiring</ion-label>
+    </ion-list-header>
+    <ion-note class="section-help">
+      Acts as though someone pressed the physical button, so you can check it is
+      wired correctly.
+    </ion-note>
+    <div class="action-bar">
+      <ion-button fill="outline" (click)="onButton1()">
+        <ion-icon slot="start" name="radio-button-on-outline"></ion-icon>
+        Press button 1
+      </ion-button>
+      <ion-button fill="outline" (click)="onButton2()">
+        <ion-icon slot="start" name="radio-button-on-outline"></ion-icon>
+        Press button 2
+      </ion-button>
+    </div>
+    <ion-note class="section-help" *ngIf="button2Target()">
+      Button 2 is set to open {{ button2Target() }} instead of changing the light.
+    </ion-note>
+  </ng-container>
+
+  <ion-item lines="none" *ngIf="ledStatus().message">
+    <ion-label color="medium" class="wrap">{{ ledStatus().message }}</ion-label>
+  </ion-item>
 </div>
+
+<ng-template #noDevice>
+  <ion-item lines="none">
+    <ion-label class="wrap muted">
+      <h2>Nothing to control yet</h2>
+      <p>The device has not sent its settings. Pull down to try again.</p>
+    </ion-label>
+  </ion-item>
+</ng-template>

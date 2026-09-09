@@ -167,6 +167,33 @@ describe('DeviceInventoryStore', () => {
     await store.setPrimary('9.9.9.9');
     expect(store.primaryAddress()).toBe('5.6.7.8');
   });
+  // Authorization is all-or-nothing per device now, so a device with a token
+  // refuses even a read. Reporting that as "not answering" sends someone to
+  // check the power supply for a token problem.
+  describe('a device that wants its token', () => {
+    it('is added as locked rather than refused', async () => {
+      service.getDeviceSettings.and.returnValue(throwError(() => ({ status: 401 })));
+
+      await expectAsync(store.add('10.0.0.9')).toBeResolvedTo(undefined);
+
+      const entry = store.entries().find((e) => e.device.Address === '10.0.0.9');
+      expect(entry?.state).toBe('locked');
+      // Reachable, so it belongs with the devices that answered.
+      expect(store.online().some((e) => e.device.Address === '10.0.0.9')).toBeTrue();
+    });
+
+    it('is reported as locked by a sweep, not offline', async () => {
+      service.getDeviceSettings.and.returnValue(of(config({ SensorID: 'Lamp' })));
+      await store.add('10.0.0.9');
+      service.getDeviceSettings.and.returnValue(throwError(() => ({ status: 401 })));
+
+      await store.sweep();
+
+      const entry = store.entries().find((e) => e.device.Address === '10.0.0.9');
+      expect(entry?.state).toBe('locked');
+      expect(entry?.lastSeen).toBeDefined();
+    });
+  });
 });
 
 describe('isValidDeviceAddress', () => {
@@ -182,4 +209,5 @@ describe('isValidDeviceAddress', () => {
     expect(isValidDeviceAddress('192.168.1.42 ')).toBeFalse();
     expect(isValidDeviceAddress('')).toBeFalse();
   });
+
 });

@@ -5,7 +5,18 @@ import { LedcontrolService } from '../services/ledcontrol.service';
 import { LocalstorageService } from '../services/localstorage.service';
 import { Device, Settings } from '../settings';
 
-export type ReachabilityState = 'unknown' | 'checking' | 'online' | 'offline';
+export type ReachabilityState =
+  | 'unknown'
+  | 'checking'
+  | 'online'
+  /** Answered, but the stored token is missing or wrong. Present, not absent. */
+  | 'locked'
+  | 'offline';
+
+/** A 401 means the device is right there and wants its token. */
+function isUnauthorized(error: unknown): boolean {
+  return (error as { status?: unknown })?.status === 401;
+}
 
 export interface InventoryEntry {
   readonly device: Device;
@@ -45,8 +56,12 @@ export class DeviceInventoryStore {
   readonly adding = this._adding.asReadonly();
   readonly primaryAddress = this._primaryAddress.asReadonly();
 
-  readonly online = computed(() => this._entries().filter((e) => e.state === 'online'));
-  readonly offline = computed(() => this._entries().filter((e) => e.state !== 'online'));
+  // A locked device is reachable, so it belongs with the ones that answered:
+  // the fix is a token, not a power cable.
+  readonly online = computed(() =>
+    this._entries().filter((e) => e.state === 'online' || e.state === 'locked'));
+  readonly offline = computed(() =>
+    this._entries().filter((e) => e.state !== 'online' && e.state !== 'locked'));
   readonly hasAnyDevice = computed(() => this._entries().length > 0);
 
   /** True until any device has ever answered — the app's first-run condition. */
@@ -89,7 +104,13 @@ export class DeviceInventoryStore {
           ledCount: config?.NumberOfLEDs,
           lastSeen: new Date(),
         };
-      } catch {
+      } catch (error) {
+        // A device that refused the token answered, so it is reachable and its
+        // lastSeen is now. Filing it under "not answering" would send someone
+        // to check the power supply for a token problem.
+        if (isUnauthorized(error)) {
+          return { ...entry, state: 'locked', lastSeen: new Date() };
+        }
         // Keep the previous lastSeen: "last answered 3 days ago" is the useful
         // thing to show for a device that is off.
         return { ...entry, state: 'offline' };
@@ -121,7 +142,28 @@ export class DeviceInventoryStore {
     this._adding.set(true);
     try {
       const probe: Device = { Name: 'Unknown', Address: trimmed };
-      const config = await firstValueFrom(this.service.getDeviceSettings(probe));
+      let config;
+      try {
+        config = await firstValueFrom(this.service.getDeviceSettings(probe));
+      } catch (error) {
+        if (!isUnauthorized(error)) throw error;
+        // Found it. It just needs its token, which is a materially better
+        // thing to be told than "nothing answered" -- and the device is worth
+        // adding so the token can be entered against it.
+        const locked: Device = {
+          Name: trimmed,
+          Address: trimmed,
+          LastSeenIso: new Date().toISOString(),
+        };
+        this._entries.update((entries) => [...entries, {
+          device: locked, state: 'locked', lastSeen: new Date(),
+        }]);
+        if (this._primaryAddress() == null || this._entries().length === 1) {
+          this._primaryAddress.set(trimmed);
+        }
+        await this.persist();
+        return undefined;
+      }
       const device: Device = {
         Name: config?.SensorID || trimmed,
         Address: trimmed,

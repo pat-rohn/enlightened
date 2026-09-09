@@ -17,7 +17,16 @@ export type DeviceErrorKind =
   /** The device failed while handling a valid request. */
   | 'device-error'
   /** The device answered successfully with something we could not read. */
-  | 'malformed';
+  | 'malformed'
+  /**
+   * The device speaks a different version of the API than this build.
+   *
+   * Distinct from 'rejected': nothing is wrong with the request, and no amount
+   * of retrying or re-checking values will help. The device needs new
+   * firmware, and saying that beats surfacing a 404 from a route that was
+   * removed and letting the user work it out.
+   */
+  | 'incompatible';
 
 /** What the failed call was trying to do, for wording the sentence. */
 export interface DeviceErrorContext {

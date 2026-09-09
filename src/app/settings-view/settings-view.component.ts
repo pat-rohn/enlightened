@@ -1,5 +1,6 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { DeviceStore } from '../core/device.store';
 import { DeviceSettings } from '../settings';
 import { LocalstorageService } from '../services/localstorage.service'
 import { LedcontrolService } from '../services/ledcontrol.service';
@@ -49,7 +50,8 @@ export class SettingsViewComponent implements OnInit {
     private localStorage: LocalstorageService,
     private ledcontrolService: LedcontrolService,
     private alertController: AlertController,
-    private cdr: ChangeDetectorRef) {
+    private cdr: ChangeDetectorRef,
+    private deviceStore: DeviceStore) {
   }
 
   async ngOnInit() {
@@ -64,7 +66,7 @@ export class SettingsViewComponent implements OnInit {
     } catch (err) {
       console.error(err);
     }
-    this.firmwareVersion = await this.ledcontrolService.getFirmwareVersion();
+    this.firmwareVersion = this.deviceStore.firmware();
     this.cdr.markForCheck();
   }
 
@@ -129,7 +131,7 @@ export class SettingsViewComponent implements OnInit {
     } catch (err) {
       console.log(err);
     }
-    this.firmwareVersion = await this.ledcontrolService.getFirmwareVersion();
+    this.firmwareVersion = this.deviceStore.firmware();
     this.enableSave = true;
     this.busyAction = null;
     this.cdr.markForCheck();
@@ -162,11 +164,16 @@ export class SettingsViewComponent implements OnInit {
     // just typed is never saved -- leaving no way to ever authenticate.
     await this.persistApiToken(apiToken);
     let applied = false;
+    let restartRequired = false;
     try {
-      await firstValueFrom(this.ledcontrolService.applyDeviceSettings(this.deviceConfig!));
-      const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
-      if (res != null) {
-        this.adopt(res);
+      // The write answers with the stored document, so there is nothing to
+      // re-read, and it carries RestartRequired -- the device knows which of
+      // its settings it can pick up live, and now says so.
+      const stored = await firstValueFrom(
+        this.ledcontrolService.applyDeviceSettings(this.deviceConfig!));
+      if (stored != null) {
+        this.adopt(stored);
+        restartRequired = stored.RestartRequired === true;
       }
       applied = true;
     } catch (err) {
@@ -176,11 +183,14 @@ export class SettingsViewComponent implements OnInit {
     this.busyAction = null;
     this.cdr.markForCheck();
 
-    if (applied) {
-      // Everything on this screen needs a restart to take effect: the firmware
-      // re-applies only the alarm settings live. Offering the restart here is
-      // the difference between a stored setting and an active one.
+    if (applied && restartRequired) {
+      // Only when the device says so. This used to offer a restart after every
+      // save, on the assumption that nothing on this screen applies live --
+      // true of most fields, but it meant prompting for a reboot after
+      // changing a light preset, which takes effect immediately.
       await this.offerRestart();
+    } else if (applied) {
+      this.ledcontrolService.presentToast('Saved and applied.', 2500);
     }
   }
 

@@ -79,6 +79,13 @@ export function toAlarmSchedule(wire: SunriseSettings | undefined): DecodedSched
  * round trip — the firmware merges a whole document, so anything dropped here
  * is a field reset on the device.
  */
+/**
+ * The schedule as the device's SunriseSettings.
+ *
+ * `previous` used to be threaded through so a write could not drop wire fields
+ * this app does not model. The device merges what it is sent now, so it is
+ * optional and only kept for callers that still want to send a full object.
+ */
 export function toSunriseSettings(
   schedule: AlarmSchedule,
   previous?: SunriseSettings,

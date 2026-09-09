@@ -14,6 +14,7 @@ import {
 import { DeviceSettings, Light } from '../settings';
 import { LocalstorageService } from '../services/localstorage.service';
 import { AlarmStore } from '../alarm/alarm.store';
+import { DeviceLight } from '../adapters/device-status';
 
 type ColorChannel = 'red' | 'green' | 'blue' | 'brightness';
 
@@ -54,6 +55,16 @@ export class LedDetailComponent implements OnInit, OnDestroy {
   private readonly localStorage = inject(LocalstorageService);
   private readonly alarmStore = inject(AlarmStore);
   private readonly router = inject(Router);
+
+  /**
+   * Which of the device's writers last drove the strip.
+   *
+   * The screen used to infer "the alarm controls the light" from whether the
+   * alarm was armed, which said nothing about a sensor holding the strip in
+   * pulse mode or an MQTT write -- both of which look, from here, like the
+   * slider jumping back on its own.
+   */
+  readonly lightOwner = signal<DeviceLight['owner']>('manual');
 
   private readonly destroy$ = new Subject<void>();
   private readonly save$ = new Subject<void>();
@@ -118,7 +129,7 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     this.save$.pipe(
       takeUntil(this.destroy$),
       debounceTime(300),
-      switchMap(() => this.ledcontrolService.saveStatus(this.getJson()).pipe(
+      switchMap(() => this.ledcontrolService.setLight(this.getJson()).pipe(
         catchError((err) => {
           console.error('Save failed: ' + err);
           return EMPTY;
@@ -183,7 +194,9 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     const next = this.writeLevelColors(preset.level);
     if (next == null) return;
     try {
-      await firstValueFrom(this.ledcontrolService.saveDeviceSettings(next));
+      // One key, not the whole document: the device merges what it is sent.
+      await firstValueFrom(this.ledcontrolService.applyDeviceSettings(
+        { [preset.key]: next[preset.key] }));
       this.ledcontrolService.presentToast(
         `Button preset "${preset.label}" now uses this colour.`, 2500);
     } catch (err) {
@@ -241,17 +254,15 @@ export class LedDetailComponent implements OnInit, OnDestroy {
       // A newer press owns the screen; its own read-back is authoritative.
       if (press !== this.pressCount) return;
 
-      let led: LEDStatusJSON | undefined;
       try {
-        led = await firstValueFrom(this.ledcontrolService.getLedStatus());
+        const status = await firstValueFrom(this.ledcontrolService.getStatus());
+        this.applyDeviceLight(status.light);
+        this.lightOwner.set(status.light.owner);
       } catch {
         // The service has already said so; polling a device that is not
         // answering would only repeat it.
         return;
       }
-      if (led == null) continue;
-
-      this.applyLEDStatus(led);
       if (this.lightFingerprint() !== before) return;
     }
   }
@@ -294,11 +305,14 @@ export class LedDetailComponent implements OnInit, OnDestroy {
 
   async onRefresh(): Promise<void> {
     try {
+      // One read for the light, one for the presets. There is no separate
+      // /api/led read any more -- status carries the same values plus who is
+      // driving the strip.
+      const status = await firstValueFrom(this.ledcontrolService.getStatus());
+      this.applyDeviceLight(status.light);
+      this.lightOwner.set(status.light.owner);
       const res = await firstValueFrom(this.ledcontrolService.getDeviceSettings());
-      if (res == null) return;
-      this.deviceSettings.set(res);
-      const led = await firstValueFrom(this.ledcontrolService.getLedStatus());
-      if (led != null) this.applyLEDStatus(led);
+      if (res != null) this.deviceSettings.set(res);
     } catch (err) {
       // Don't overwrite the status here. The connection row already reports an
       // unreachable device, so writing "No connection" into the device's own
@@ -335,6 +349,18 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     };
     this.deviceSettings.set(next);
     return next;
+  }
+
+  /** Adopts the light block from /api/status. */
+  applyDeviceLight(light: DeviceLight): void {
+    this.applyLEDStatus({
+      Red: light.red,
+      Green: light.green,
+      Blue: light.blue,
+      Brightness: light.brightness,
+      Mode: light.mode,
+      Message: '',
+    });
   }
 
   applyLEDStatus(json: LEDStatusJSON): void {

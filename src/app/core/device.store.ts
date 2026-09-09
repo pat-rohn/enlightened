@@ -13,7 +13,8 @@ export type ConnectionState =
   | 'connecting'
   | 'online'
   | 'unreachable'
-  | 'unauthorized';
+  | 'unauthorized'
+  | 'incompatible';
 
 /**
  * One owner of "which device are we talking to, and is it answering".
@@ -80,7 +81,12 @@ export class DeviceStore {
     this._lastError.set(error);
     // A 401 means the device is present and talking — it just wants its token.
     // Reporting that as "not answering" would send the user looking at the
-    // power supply instead of the token field.
-    this._connection.set(error.kind === 'unauthorized' ? 'unauthorized' : 'unreachable');
+    // power supply instead of the token field. A version mismatch is the same
+    // shape of mistake: the device is right there, and the fix is its
+    // firmware, not its power or its network.
+    this._connection.set(
+      error.kind === 'unauthorized' ? 'unauthorized'
+        : error.kind === 'incompatible' ? 'incompatible'
+          : 'unreachable');
   }
 }

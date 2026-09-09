@@ -7,6 +7,7 @@ import { LedcontrolService } from '../services/ledcontrol.service';
 import { LocalstorageService } from '../services/localstorage.service';
 import { LED_CAMPFIRE, LED_OFF, LEDMode, LIGHT_SECOND, LIGHT_THIRD } from '../ledstatus';
 import { DeviceSettings } from '../settings';
+import { deviceStatus } from '../adapters/device-status.fixture';
 
 describe('LedDetailComponent', () => {
   let component: LedDetailComponent;
@@ -15,13 +16,13 @@ describe('LedDetailComponent', () => {
 
   beforeEach(() => {
     ledSvc = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', [
-      'saveStatus', 'getDeviceSettings', 'getLedStatus',
-      'setDevice', 'pressButton', 'saveDeviceSettings',
+      'setLight', 'getDeviceSettings', 'getStatus',
+      'setDevice', 'pressButton', 'applyDeviceSettings',
     ]);
     // onRefresh() runs during ngOnInit — return an empty result so it completes fast.
     ledSvc.getDeviceSettings.and.returnValue(of(null as any));
-    ledSvc.getLedStatus.and.returnValue(of(null as any));
-    ledSvc.saveStatus.and.returnValue(of({} as any));
+    ledSvc.getStatus.and.returnValue(of(deviceStatus()));
+    ledSvc.setLight.and.returnValue(of({} as any));
 
     const storageSvc = jasmine.createSpyObj<LocalstorageService>('LocalstorageService', ['readSettings']);
     storageSvc.readSettings.and.returnValue(Promise.resolve({
@@ -50,15 +51,24 @@ describe('LedDetailComponent', () => {
   // light on a later loop pass. Reading once, straight away, left the screen a
   // press behind -- and further behind with every tap.
   it('keeps reading the light until the device has acted on a press', fakeAsync(() => {
+    // What the screen already shows, i.e. the state before the press lands.
+    // The initial refresh has to return it too: the loop stops as soon as the
+    // light differs from what was on screen when the press went out.
+    const before = deviceStatus({
+      light: { hasStrip: true, red: 0, green: 0, blue: 0,
+               brightness: 35, mode: LEDMode.off, owner: 'manual' },
+    });
+    const after = deviceStatus({
+      light: { hasStrip: true, red: 255, green: 120, blue: 0,
+               brightness: 100, mode: LEDMode.on, owner: 'button' },
+    });
+    ledSvc.getStatus.and.returnValue(of(before));
     component.ngOnInit();
     tick(300);
 
-    // What the screen already shows, i.e. the state before the press lands.
-    const before = { Red: 0, Green: 0, Blue: 0, Brightness: 35, Mode: LEDMode.off, Message: '' };
-    const after = { Red: 255, Green: 120, Blue: 0, Brightness: 100, Mode: LEDMode.on, Message: '' };
     let reads = 0;
     ledSvc.pressButton.and.returnValue(of({} as any));
-    ledSvc.getLedStatus.and.callFake(() => of((++reads < 3 ? before : after) as any));
+    ledSvc.getStatus.and.callFake(() => of(++reads < 3 ? before : after));
 
     component.onButton1();
 
@@ -69,6 +79,9 @@ describe('LedDetailComponent', () => {
     expect(component.ledStatus().mode.id).toBe(LEDMode.on);
     expect(component.ledStatus().red).toBe(255);
     expect(component.ledStatus().brightness).toBe(100);
+
+    // The owner comes with it, so the screen can say what moved the light.
+    expect(component.lightOwner()).toBe('button');
 
     // Having seen the change, it stops asking.
     const settled = reads;
@@ -81,51 +94,51 @@ describe('LedDetailComponent', () => {
     tick(300);
 
     ledSvc.pressButton.and.returnValue(of({} as any));
-    ledSvc.getLedStatus.and.returnValue(throwError(() => new Error('unreachable')));
-    ledSvc.getLedStatus.calls.reset();
+    ledSvc.getStatus.and.returnValue(throwError(() => new Error('unreachable')));
+    ledSvc.getStatus.calls.reset();
 
     component.onButton1();
     tick(150);
-    expect(ledSvc.getLedStatus).toHaveBeenCalledTimes(1);
+    expect(ledSvc.getStatus).toHaveBeenCalledTimes(1);
 
     tick(20000);
-    expect(ledSvc.getLedStatus).toHaveBeenCalledTimes(1);
+    expect(ledSvc.getStatus).toHaveBeenCalledTimes(1);
   }));
 
   // A burst of slider moves inside the debounce window collapses to a single write.
   it('coalesces rapid saves into one request', fakeAsync(() => {
     component.ngOnInit();
     tick(300);                       // flush the ngOnInit refresh
-    ledSvc.saveStatus.calls.reset();
+    ledSvc.setLight.calls.reset();
 
     component.onSave();
     component.onSave();              // second call inside the 300ms debounce window
     tick(300);
 
-    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(1);
+    expect(ledSvc.setLight).toHaveBeenCalledTimes(1);
   }));
 
   // switchMap cancels an in-flight save when a newer one arrives — the last write wins.
   it('supersedes an in-flight save with the newer one', fakeAsync(() => {
     component.ngOnInit();
     tick(300);
-    ledSvc.saveStatus.calls.reset();
-    ledSvc.saveStatus.and.returnValues(NEVER as any, of({} as any));
+    ledSvc.setLight.calls.reset();
+    ledSvc.setLight.and.returnValues(NEVER as any, of({} as any));
 
     component.onSave();
     tick(300);                       // request 1 in flight (never completes)
     component.onSave();
     tick(300);                       // cancels request 1, request 2 completes
 
-    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(2);
+    expect(ledSvc.setLight).toHaveBeenCalledTimes(2);
   }));
 
   // A failed save must not kill the save pipeline — later saves still go out.
   it('keeps saving after a save request errored', fakeAsync(() => {
     component.ngOnInit();
     tick(300);
-    ledSvc.saveStatus.calls.reset();
-    ledSvc.saveStatus.and.returnValues(
+    ledSvc.setLight.calls.reset();
+    ledSvc.setLight.and.returnValues(
       throwError(() => new Error('device down')) as any,
       of({} as any),
     );
@@ -135,7 +148,7 @@ describe('LedDetailComponent', () => {
     component.onSave();
     tick(300);                       // request 2 must still be attempted
 
-    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(2);
+    expect(ledSvc.setLight).toHaveBeenCalledTimes(2);
   }));
 
   // --- Mode and level selection -------------------------------------------
@@ -147,14 +160,14 @@ describe('LedDetailComponent', () => {
   it('applies the picked mode and saves it', fakeAsync(() => {
     component.ngOnInit();
     tick(300);
-    ledSvc.saveStatus.calls.reset();
+    ledSvc.setLight.calls.reset();
 
     component.onSelectChange(LED_CAMPFIRE);
     tick(300);
 
     expect(component.ledStatus().mode).toEqual(LED_CAMPFIRE);
-    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(1);
-    expect(ledSvc.saveStatus.calls.mostRecent().args[0].Mode).toBe(LED_CAMPFIRE.id);
+    expect(ledSvc.setLight).toHaveBeenCalledTimes(1);
+    expect(ledSvc.setLight.calls.mostRecent().args[0].Mode).toBe(LED_CAMPFIRE.id);
   }));
 
   // The selects bind to object values, so equality has to go through
@@ -172,7 +185,7 @@ describe('LedDetailComponent', () => {
   it('loads the stored colour of the selected light level', fakeAsync(() => {
     component.ngOnInit();
     tick(300);
-    ledSvc.saveStatus.calls.reset();
+    ledSvc.setLight.calls.reset();
     // Only the three light levels matter here, so this is a partial fixture.
     component.deviceSettings.set({
       LightLow: { Red: 1, Green: 2, Blue: 3 },
@@ -186,7 +199,7 @@ describe('LedDetailComponent', () => {
     expect(component.ledStatus().red).toBe(10);
     expect(component.ledStatus().green).toBe(20);
     expect(component.ledStatus().blue).toBe(30);
-    expect(ledSvc.saveStatus).toHaveBeenCalledTimes(1);
+    expect(ledSvc.setLight).toHaveBeenCalledTimes(1);
   }));
 
   // Without loaded device settings there is no level to read, so the handler
@@ -194,13 +207,13 @@ describe('LedDetailComponent', () => {
   it('ignores a level pick before device settings have loaded', fakeAsync(() => {
     component.ngOnInit();
     tick(300);
-    ledSvc.saveStatus.calls.reset();
+    ledSvc.setLight.calls.reset();
     component.ledStatus.set({ ...component.ledStatus(), red: 42 });
 
     component.onSelectLevel(LIGHT_SECOND);
     tick(300);
 
     expect(component.ledStatus().red).toBe(42);
-    expect(ledSvc.saveStatus).not.toHaveBeenCalled();
+    expect(ledSvc.setLight).not.toHaveBeenCalled();
   }));
 });

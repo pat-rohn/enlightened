@@ -42,6 +42,13 @@ export interface SunriseSettings {
 
 
 export interface DeviceSettings {
+  /**
+   * Present only on a write response: whether the change needs a restart.
+   *
+   * The device already knew which settings it re-applies live; this is it
+   * saying so, instead of the app inferring it from which field changed.
+   */
+  RestartRequired?: boolean;
   IsConfigured: boolean;
   ServerAddress: string;
   SensorID: string;

@@ -6,6 +6,27 @@ import { firstValueFrom } from 'rxjs';
 
 import { LedcontrolService } from './ledcontrol.service';
 import { DeviceStore } from '../core/device.store';
+import { SUPPORTED_API_VERSION } from '../adapters/device-status';
+
+/** A minimal but valid /api/status body. */
+function statusBody(overrides: Record<string, unknown> = {}) {
+  return {
+    ApiVersion: SUPPORTED_API_VERSION,
+    Version: '2026-09-09-abc1234',
+    UpTimeSeconds: 42,
+    FreeHeap: 180000,
+    SensorID: 'PaddyLight',
+    WiFi: { Connected: true, SSID: 'Home', RSSI: -55, IP: '10.0.0.7' },
+    Time: { IsSynced: true, Local: '06:05', Weekday: 2 },
+    Light: {
+      HasStrip: true, Red: 128, Green: 64, Blue: 24,
+      Brightness: 50, Mode: 1, Owner: 'manual',
+    },
+    Alarm: { IsActivated: false, IsRunning: false },
+    Sensors: { AgeSeconds: 5, Values: [{ Name: 'CO2', Value: 812, Unit: 'ppm' }] },
+    ...overrides,
+  };
+}
 
 describe('LedcontrolService', () => {
   let service: LedcontrolService;
@@ -33,51 +54,61 @@ describe('LedcontrolService', () => {
 
   afterEach(() => http.verify());
 
-  /** Selects a device and answers the firmware probe it fires off. */
-  async function selectDevice(address = '10.0.0.7'): Promise<void> {
-    service.setDevice({ Name: 'PaddyLight', Address: address });
-    http.expectOne(`http://${address}/api/version`)
-      .flush('Not Found', { status: 404, statusText: 'Not Found' });
-    await service.getFirmwareVersion();
-  }
-
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
 
-  // Firmware older than 2026-09-07 has no /api/status, and the alarm screen
-  // asks for it on every visit. Until the 404 was caught inside the tracked
-  // request, opening that tab toasted "PaddyLight rejected the change" and
-  // marked a perfectly healthy device as failed.
-  it('treats a missing /api/status as an absent capability, not a refusal', async () => {
-    await selectDevice();
+  // Selecting a device used to fire a /api/version probe whose only purpose
+  // was choosing a request encoding. There is one encoding now.
+  it('does not probe the device when it is selected', () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+    http.expectNone(() => true);
+  });
+
+  it('reads everything the app needs from one request', async () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
 
     const pending = firstValueFrom(service.getStatus());
-    http.expectOne('http://10.0.0.7/api/status')
-      .flush('Not Found', { status: 404, statusText: 'Not Found' });
+    http.expectOne('http://10.0.0.7/api/status').flush(statusBody());
+    const status = await pending;
 
-    await expectAsync(pending).toBeResolvedTo(undefined);
-    expect(toast.create).not.toHaveBeenCalled();
-    expect(store.lastError()).toBeUndefined();
+    expect(status.light.owner).toBe('manual');
+    expect(status.sensors.values[0]).toEqual({ name: 'CO2', value: 812, unit: 'ppm' });
+    expect(status.clock.weekday).toBe(2);
+    expect(store.firmware()).toBe('2026-09-09-abc1234');
     expect(store.connection()).toBe('online');
   });
 
-  it('stops asking for /api/status once a device has answered 404', async () => {
-    await selectDevice();
+  // Authorization is uniform on the device now, so the header goes on reads
+  // too -- a read that omitted it would 401 against a tokened device.
+  it('sends the token on reads, not only on writes', () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7', ApiToken: 'secret' });
 
-    const first = firstValueFrom(service.getStatus());
-    http.expectOne('http://10.0.0.7/api/status')
-      .flush('Not Found', { status: 404, statusText: 'Not Found' });
-    await first;
+    firstValueFrom(service.getStatus());
+    const request = http.expectOne('http://10.0.0.7/api/status');
 
-    await expectAsync(firstValueFrom(service.getStatus())).toBeResolvedTo(undefined);
-    http.expectNone('http://10.0.0.7/api/status');
+    expect(request.request.headers.get('X-Authorization')).toBe('secret');
+    request.flush(statusBody());
   });
 
-  // Only a 404 means "this firmware does not have it". Anything else is a real
-  // failure and still has to reach the user.
-  it('still reports a status endpoint that refuses the request', async () => {
-    await selectDevice();
+  // The one capability check left, and its only job is producing a sentence a
+  // person can act on instead of a 404 from a route that no longer exists.
+  it('reports a device on a different API version as needing new firmware', async () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+
+    const pending = firstValueFrom(service.getStatus());
+    http.expectOne('http://10.0.0.7/api/status').flush(statusBody({ ApiVersion: 1 }));
+
+    await expectAsync(pending).toBeRejected();
+    expect(store.lastError()?.kind).toBe('incompatible');
+    expect(store.connection()).toBe('incompatible');
+    // Standing state of the device, not something that just went wrong: the
+    // header says it continuously, so a toast would only repeat it.
+    expect(toast.create).not.toHaveBeenCalled();
+  });
+
+  it('reports a 401 on a read as an authorization problem', async () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
 
     const pending = firstValueFrom(service.getStatus());
     http.expectOne('http://10.0.0.7/api/status')
@@ -85,6 +116,52 @@ describe('LedcontrolService', () => {
 
     await expectAsync(pending).toBeRejected();
     expect(store.lastError()?.kind).toBe('unauthorized');
-    expect(toast.create).toHaveBeenCalled();
+    expect(store.connection()).toBe('unauthorized');
+  });
+
+  it('writes only the keys it is given', () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+
+    firstValueFrom(service.applyDeviceSettings({ SensorID: 'Wohnzimmer' }));
+    const request = http.expectOne('http://10.0.0.7/api/config');
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ SensorID: 'Wohnzimmer' });
+    request.flush({ SensorID: 'Wohnzimmer' });
+  });
+
+  it('changes one light channel without restating the others', () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+
+    firstValueFrom(service.setLight({ Brightness: 40 }));
+    const request = http.expectOne('http://10.0.0.7/api/led');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ Brightness: 40 });
+    request.flush({ Brightness: 40 });
+  });
+
+  // A GET that presses a button is something a link preview can trigger.
+  it('presses buttons and restarts with POST', () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+
+    firstValueFrom(service.pressButton('1'));
+    expect(http.expectOne('http://10.0.0.7/api/button/1').request.method).toBe('POST');
+    http.expectNone('http://10.0.0.7/api/button1');
+
+    firstValueFrom(service.restartDevice());
+    expect(http.expectOne('http://10.0.0.7/restart').request.method).toBe('POST');
+  });
+
+  it('surfaces the firmware refusal reason', async () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+
+    const pending = firstValueFrom(service.applyDeviceSettings({ SensorID: 'x' }));
+    http.expectOne('http://10.0.0.7/api/config').flush(
+      { Message: 'Error: Monday: Invalid alarm time: 25:99' },
+      { status: 400, statusText: 'Bad Request' });
+
+    await expectAsync(pending).toBeRejected();
+    expect(store.lastError()?.detail).toBe('Monday: Invalid alarm time: 25:99');
   });
 });

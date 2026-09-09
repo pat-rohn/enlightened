@@ -20,10 +20,9 @@ describe('SettingsViewComponent', () => {
   beforeEach(() => {
     ledSvc = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', [
       'getDeviceSettings', 'applyDeviceSettings', 'restartDevice', 'setDevice',
-      'getFirmwareVersion', 'presentToast',
+      'presentToast',
     ]);
     ledSvc.getDeviceSettings.and.returnValue(of({ SensorID: 'test' } as any));
-    ledSvc.getFirmwareVersion.and.returnValue(Promise.resolve(''));
 
     storageSvc = jasmine.createSpyObj<LocalstorageService>(
       'LocalstorageService',
@@ -147,19 +146,31 @@ describe('SettingsViewComponent', () => {
     expect(component.fieldErrors.ServerAddress).toBeDefined();
 
     component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
-    ledSvc.applyDeviceSettings.and.returnValue(of({}));
+    ledSvc.applyDeviceSettings.and.returnValue(of({} as any));
     await component.clickedApplyDeviceConfig();
 
     expect(component.fieldErrors.ServerAddress).toBeUndefined();
     expect(ledSvc.applyDeviceSettings).toHaveBeenCalled();
   });
 
-  // Everything on this screen is inert until the device restarts -- the
-  // firmware re-applies only the alarm settings live -- so a successful save
-  // ends in the restart offer rather than a toast claiming it took effect.
-  it('offers the restart after a successful apply', async () => {
+  // Changing a light preset takes effect immediately, and the old code still
+  // prompted for a reboot afterwards.
+  it('does not offer a restart for a change the device applied live', async () => {
     component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
-    ledSvc.applyDeviceSettings.and.returnValue(of({}));
+    ledSvc.applyDeviceSettings.and.returnValue(of({ RestartRequired: false } as any));
+    alertCtrl.create.calls.reset();
+
+    await component.clickedApplyDeviceConfig();
+
+    expect(alertCtrl.create).not.toHaveBeenCalled();
+    expect(ledSvc.presentToast).toHaveBeenCalled();
+  });
+
+  // The device reports whether the change is live, so the restart is offered
+  // when it is actually needed rather than after every save.
+  it('offers the restart when the device says one is required', async () => {
+    component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
+    ledSvc.applyDeviceSettings.and.returnValue(of({ RestartRequired: true } as any));
 
     await component.clickedApplyDeviceConfig();
 

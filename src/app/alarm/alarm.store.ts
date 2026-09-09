@@ -32,9 +32,6 @@ export class AlarmStore {
   private readonly _unreadableDays = signal<readonly Weekday[]>([]);
   private readonly _running = signal(false);
 
-  /** The whole config document, so a save cannot drop fields we do not model. */
-  private deviceSettings?: DeviceSettings;
-
   readonly schedule = this._schedule.asReadonly();
   readonly status = this._status.asReadonly();
   readonly clock = this._clock.asReadonly();
@@ -63,12 +60,11 @@ export class AlarmStore {
     // screen is the one the app opens on.
     await this.storage.ready;
     try {
-      // Status first: it is one cheap call and carries the clock, which is the
-      // thing most likely to explain an alarm that did not fire. Absent on old
-      // firmware, in which case the clock warning is simply not shown.
+      // Status first: one cheap call carrying the clock, which is the thing
+      // most likely to explain an alarm that did not fire.
       const status = await firstValueFrom(this.service.getStatus());
-      this._clock.set(status?.clock);
-      this._running.set(status?.alarm.running === true);
+      this._clock.set(status.clock);
+      this._running.set(status.alarm.running);
     } catch {
       this._clock.set(undefined);
     }
@@ -84,7 +80,6 @@ export class AlarmStore {
 
   /** Replaces both the working copy and the saved baseline. */
   private adopt(settings: DeviceSettings): void {
-    this.deviceSettings = settings;
     const decoded = toAlarmSchedule(settings?.SunriseSettings);
     this._schedule.set(decoded.schedule);
     this._saved.set(decoded.schedule);
@@ -94,46 +89,28 @@ export class AlarmStore {
   /**
    * Writes the schedule and reports whether the device stored it.
    *
-   * Returns false when the device refused or never confirmed — the caller must
-   * not claim success on the strength of the request having been sent.
+   * The write carries only SunriseSettings -- the device merges it onto what
+   * it has -- and answers with the stored document. So the answer *is* the
+   * confirmation. This used to write the whole configuration and then re-read
+   * it up to three times, 400 ms apart, comparing JSON strings; it gave up
+   * silently when the comparison never matched, and it existed only because
+   * the old API could not tell a client what it had kept.
    */
   async save(): Promise<boolean> {
     const schedule = this._schedule();
-    if (schedule == null || this.deviceSettings == null) return false;
+    if (schedule == null) return false;
 
     this._status.set('saving');
-    const outgoing: DeviceSettings = {
-      ...this.deviceSettings,
-      SunriseSettings: toSunriseSettings(schedule, this.deviceSettings.SunriseSettings),
-    };
-
     try {
-      await firstValueFrom(this.service.applyDeviceSettings(outgoing));
+      const stored = await firstValueFrom(this.service.applyDeviceSettings(
+        { SunriseSettings: toSunriseSettings(schedule) }));
+      this.adopt(stored);
+      this._status.set('ready');
+      return true;
     } catch {
       this._status.set('ready');
       return false;
     }
-
-    // Microcontrollers take a moment to write flash, so the value is read back
-    // rather than assumed. One read, then a couple of retries — not the old
-    // six-attempt poll that gave up silently when the comparison never matched.
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      try {
-        const settings = await firstValueFrom(this.service.getDeviceSettings());
-        const stored = toAlarmSchedule(settings?.SunriseSettings).schedule;
-        if (JSON.stringify(stored) === JSON.stringify(schedule)) {
-          this.adopt(settings);
-          this._status.set('ready');
-          return true;
-        }
-      } catch {
-        // Keep trying: the device may still be busy writing.
-      }
-    }
-
-    this._status.set('ready');
-    return false;
   }
 
   async testAlarm(seconds = 30): Promise<boolean> {

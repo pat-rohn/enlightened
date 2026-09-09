@@ -1,12 +1,17 @@
 import { TimeOfDay, parseTimeOfDay } from '../domain/time-of-day';
 
+/** The API contract this app speaks. A device reporting anything else is not
+ * one this build can talk to, and says so rather than failing per-request. */
+export const SUPPORTED_API_VERSION = 2;
+
 /**
  * What `GET /api/status` reports, in domain terms.
  *
- * Only firmware from 2026-09-07 onwards serves it; older devices answer 404
- * and the app carries on without it.
+ * This is the app's single read: version, connectivity, clock, light and
+ * sensors all arrive together, so opening a screen costs one request.
  */
 export interface DeviceStatus {
+  readonly apiVersion: number;
   readonly version: string;
   readonly upTimeSeconds: number;
   readonly freeHeap: number;
@@ -22,6 +27,38 @@ export interface DeviceStatus {
     readonly armed: boolean;
     readonly running: boolean;
   };
+  readonly light: DeviceLight;
+  readonly sensors: DeviceSensors;
+}
+
+/**
+ * What the strip is doing, and which of the device's writers last set it.
+ *
+ * `owner` is why the light screen can say *why* a change was overwritten. Five
+ * things drive the strip -- this app, the sunrise, a sensor reading in pulse
+ * mode, MQTT and the physical buttons -- and without this the app could only
+ * guess from whether the alarm happened to be armed.
+ */
+export interface DeviceLight {
+  readonly hasStrip: boolean;
+  readonly red: number;
+  readonly green: number;
+  readonly blue: number;
+  readonly brightness: number;
+  readonly mode: number;
+  readonly owner: 'manual' | 'sunrise' | 'mqtt' | 'button' | 'sensor';
+}
+
+export interface SensorReading {
+  readonly name: string;
+  readonly value: number;
+  readonly unit: string;
+}
+
+export interface DeviceSensors {
+  /** Age of the cached readings, or undefined when nothing has been measured. */
+  readonly ageSeconds?: number;
+  readonly values: readonly SensorReading[];
 }
 
 export interface DeviceClock {
@@ -50,11 +87,16 @@ export function toDeviceStatus(wire: unknown): DeviceStatus {
   const wifi = (doc['WiFi'] ?? {}) as Record<string, unknown>;
   const time = (doc['Time'] ?? {}) as Record<string, unknown>;
   const alarm = (doc['Alarm'] ?? {}) as Record<string, unknown>;
+  const light = (doc['Light'] ?? {}) as Record<string, unknown>;
+  const sensors = (doc['Sensors'] ?? {}) as Record<string, unknown>;
+  // -1 is the firmware's "never measured", which is not an age.
+  const age = asNumber(sensors['AgeSeconds'], -1);
 
   const utcText = asString(time['Utc']);
   const utcMillis = utcText.length > 0 ? Date.parse(utcText) : NaN;
 
   return {
+    apiVersion: asNumber(doc['ApiVersion']),
     version: asString(doc['Version']),
     upTimeSeconds: asNumber(doc['UpTimeSeconds']),
     freeHeap: asNumber(doc['FreeHeap']),
@@ -75,7 +117,48 @@ export function toDeviceStatus(wire: unknown): DeviceStatus {
       armed: alarm['IsActivated'] === true,
       running: alarm['IsRunning'] === true,
     },
+    light: {
+      hasStrip: light['HasStrip'] === true,
+      red: asNumber(light['Red']),
+      green: asNumber(light['Green']),
+      blue: asNumber(light['Blue']),
+      brightness: asNumber(light['Brightness']),
+      mode: asNumber(light['Mode']),
+      owner: asOwner(light['Owner']),
+    },
+    sensors: {
+      ageSeconds: age < 0 ? undefined : age,
+      values: Array.isArray(sensors['Values'])
+        ? (sensors['Values'] as unknown[]).reduce<SensorReading[]>(
+            (kept, wire) => kept.concat(toReading(wire)), [])
+        : [],
+    },
   };
+}
+
+const OWNERS = ['manual', 'sunrise', 'mqtt', 'button', 'sensor'] as const;
+
+function asOwner(value: unknown): DeviceLight['owner'] {
+  return (OWNERS as readonly string[]).includes(value as string)
+    ? (value as DeviceLight['owner'])
+    : 'manual';
+}
+
+/** Drops a reading rather than rendering "NaN undefined" in the sensor strip. */
+function toReading(wire: unknown): SensorReading[] {
+  const entry = (wire ?? {}) as Record<string, unknown>;
+  const name = asString(entry['Name']);
+  const value = Number(entry['Value']);
+  if (name.length === 0 || !Number.isFinite(value)) return [];
+  return [{ name, value, unit: asString(entry['Unit']) }];
+}
+
+/** Readings older than twice the measurement interval are shown as stale. */
+export function sensorsAreStale(
+  sensors: DeviceSensors, measureIntervalSeconds: number,
+): boolean {
+  return sensors.ageSeconds != null
+    && sensors.ageSeconds > Math.max(measureIntervalSeconds, 1) * 2;
 }
 
 /** How wrong the device clock is, and whether that is worth saying out loud. */

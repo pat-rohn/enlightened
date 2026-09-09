@@ -551,6 +551,15 @@ additive; the app degrades to today's behaviour on 404. `[F1]` changes an
 existing payload, so the app must accept both padded and unpadded times for at
 least one release.
 
+> **Superseded.** That compatibility rule no longer holds. The firmware API is
+> being replaced with a smaller one and backwards compatibility is dropped by
+> decision; the app targets a single contract and mixed versions fail loudly.
+> `[F4]`, `[F6]`, `[F7]` and `[F8]` are absorbed into that change, and `[F5]`
+> and `[F10]` are the only companion items it leaves open. See
+> [API_SIMPLIFICATION_WORKBOOK.md](API_SIMPLIFICATION_WORKBOOK.md) and its
+> firmware pair,
+> [../esp-enlightened/WEB_CONTROL_WORKBOOK.md](../esp-enlightened/WEB_CONTROL_WORKBOOK.md).
+
 ---
 
 ## Phases

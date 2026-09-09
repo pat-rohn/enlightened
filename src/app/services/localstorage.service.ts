@@ -69,4 +69,28 @@ export class LocalstorageService {
     return this.settings;
   }
 
+  /**
+   * Remembers a device's API token, everywhere that device is stored.
+   *
+   * The device redacts its token in GET responses, so the app is the only
+   * place it lives. Keyed by address: two devices can share a name, never an
+   * address. This used to sit in the settings screen, but the token is now
+   * needed to read anything at all -- including from the status row, which
+   * appears on every screen -- so it cannot live behind the settings form.
+   */
+  async setApiToken(address: string, apiToken: string): Promise<void> {
+    if (!address || !apiToken) return;
+    const settings = this.getSettings();
+    for (const device of settings.KnownDevices) {
+      if (device.Address === address) device.ApiToken = apiToken;
+    }
+    if (settings.CurrentDevice.Address === address) {
+      settings.CurrentDevice.ApiToken = apiToken;
+    }
+    if (this.ledControlService.currentDevice?.Address === address) {
+      this.ledControlService.currentDevice.ApiToken = apiToken;
+    }
+    await this.writeSettings(settings);
+  }
+
 }

@@ -314,26 +314,11 @@ export class SettingsViewComponent implements OnInit {
   }
 
   private async persistApiToken(apiToken: string): Promise<void> {
-    // The firmware redacts the configured token in GET responses. A blank
-    // form value therefore means "leave the locally stored auth token alone,"
-    // matching the firmware's blank-secret update semantics.
-    if (!apiToken) return;
-
-    const current = this.ledcontrolService.currentDevice;
-    if (!current) return;
-
-    current.ApiToken = apiToken;
-    const settings = this.localStorage.getSettings();
-    // Keyed by address: two devices can share a name, never an address.
-    for (const device of settings.KnownDevices) {
-      if (device.Address === current.Address) {
-        device.ApiToken = apiToken;
-      }
-    }
-    if (settings.CurrentDevice.Address === current.Address) {
-      settings.CurrentDevice.ApiToken = apiToken;
-    }
-    await this.localStorage.writeSettings(settings);
+    // A blank form value means "leave the stored token alone", matching the
+    // device's own absent-means-keep rule.
+    const address = this.ledcontrolService.currentDevice?.Address;
+    if (!apiToken || !address) return;
+    await this.localStorage.setApiToken(address, apiToken);
   }
 
   private isValidUrl(url: string): boolean {

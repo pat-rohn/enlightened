@@ -92,7 +92,7 @@ export class LedcontrolService {
         if (status.apiVersion !== SUPPORTED_API_VERSION) {
           throw new ApiVersionMismatch(status.apiVersion);
         }
-        this.deviceStore.setFirmware(status.version);
+        this.deviceStore.setStatus(status);
         return status;
       }),
     );
@@ -108,6 +108,11 @@ export class LedcontrolService {
     const request = this.http.get<DeviceSettings>(this.url('/api/config', target),
                                                   this.requestOptions(target)).pipe(
       timeout(2000),
+      tap((config) => {
+        if (device == null) {
+          this.deviceStore.setMeasureIntervalSeconds(config?.MeasureInterval);
+        }
+      }),
     );
     return device != null
       ? request.pipe(catchError(this.handleError<DeviceSettings>('Get Device Settings')))

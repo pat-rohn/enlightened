@@ -1,6 +1,10 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Output, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, EventEmitter, Output, computed, inject, signal,
+} from '@angular/core';
 
 import { DeviceStore } from '../device.store';
+import { LocalstorageService } from '../../services/localstorage.service';
+import { sensorsAreStale } from '../../adapters/device-status';
 
 /**
  * The one row that answers "am I talking to the device?".
@@ -17,8 +21,12 @@ import { DeviceStore } from '../device.store';
 })
 export class DeviceStatusComponent {
   private readonly store = inject(DeviceStore);
+  private readonly storage = inject(LocalstorageService);
 
   @Output() readonly retry = new EventEmitter<void>();
+
+  /** What the user is typing into the inline unlock field. */
+  readonly tokenDraft = signal('');
 
   readonly name = this.store.deviceName;
   readonly address = this.store.deviceAddress;
@@ -31,6 +39,7 @@ export class DeviceStatusComponent {
       case 'online': return 'Connected';
       case 'connecting': return 'Connecting…';
       case 'unauthorized': return 'Token required';
+      case 'incompatible': return 'Firmware too old';
       case 'unreachable': return 'Not answering';
       default: return 'Not connected yet';
     }
@@ -41,6 +50,7 @@ export class DeviceStatusComponent {
       case 'online': return 'success';
       case 'connecting': return 'medium';
       case 'unauthorized': return 'warning';
+      case 'incompatible': return 'warning';
       case 'unreachable': return 'danger';
       default: return 'medium';
     }
@@ -51,6 +61,7 @@ export class DeviceStatusComponent {
       case 'online': return 'ellipse';
       case 'connecting': return 'ellipse-outline';
       case 'unauthorized': return 'lock-closed-outline';
+      case 'incompatible': return 'hardware-chip-outline';
       default: return 'alert-circle-outline';
     }
   });
@@ -70,4 +81,29 @@ export class DeviceStatusComponent {
   });
 
   readonly canRetry = computed(() => this.connection() !== 'connecting');
+
+  /**
+   * The token field appears here, on the row that is on every screen, rather
+   * than inside the settings form. Authorization is all-or-nothing per device
+   * now: without the token nothing can even be read, so a user who has not
+   * entered one cannot reach the screen that used to ask for it.
+   */
+  readonly needsToken = computed(() => this.connection() === 'unauthorized');
+
+  readonly sensors = computed(() => this.store.status()?.sensors.values ?? []);
+
+  readonly sensorsStale = computed(() => {
+    const status = this.store.status();
+    return status != null
+      && sensorsAreStale(status.sensors, this.store.measureIntervalSeconds());
+  });
+
+  async unlock(): Promise<void> {
+    const token = this.tokenDraft().trim();
+    const address = this.store.deviceAddress();
+    if (!token || !address) return;
+    await this.storage.setApiToken(address, token);
+    this.tokenDraft.set('');
+    this.retry.emit();
+  }
 }

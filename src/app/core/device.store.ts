@@ -2,6 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 
 import { Device } from '../settings';
 import { DeviceError } from './device-error';
+import { DeviceStatus } from '../adapters/device-status';
 
 /**
  * What the app currently knows about its ability to talk to the selected
@@ -35,13 +36,23 @@ export class DeviceStore {
   private readonly _lastSeen = signal<Date | undefined>(undefined);
   private readonly _lastError = signal<DeviceError | undefined>(undefined);
   private readonly _firmware = signal<string>('');
+  private readonly _status = signal<DeviceStatus | undefined>(undefined);
+  private readonly _measureIntervalSeconds = signal(30);
 
   readonly device = this._device.asReadonly();
   readonly connection = this._connection.asReadonly();
   readonly lastSeen = this._lastSeen.asReadonly();
   readonly lastError = this._lastError.asReadonly();
-  /** Firmware version of the selected device; '' means old firmware. */
+  /** Firmware version of the selected device. */
   readonly firmware = this._firmware.asReadonly();
+  /**
+   * The last /api/status. One read now carries the clock, the light and the
+   * sensors, so screens that only need to *show* live state read it from here
+   * rather than each making their own request.
+   */
+  readonly status = this._status.asReadonly();
+  /** How often the device measures, for deciding when a reading is stale. */
+  readonly measureIntervalSeconds = this._measureIntervalSeconds.asReadonly();
 
   readonly deviceName = computed(() => this._device()?.Name ?? '');
   readonly deviceAddress = computed(() => this._device()?.Address ?? '');
@@ -56,6 +67,18 @@ export class DeviceStore {
       this._lastSeen.set(undefined);
       this._lastError.set(undefined);
       this._firmware.set('');
+      this._status.set(undefined);
+    }
+  }
+
+  setStatus(status: DeviceStatus): void {
+    this._status.set(status);
+    this._firmware.set(status.version);
+  }
+
+  setMeasureIntervalSeconds(seconds: number): void {
+    if (Number.isFinite(seconds) && seconds > 0) {
+      this._measureIntervalSeconds.set(seconds);
     }
   }
 

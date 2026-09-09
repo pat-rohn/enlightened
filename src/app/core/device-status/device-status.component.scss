@@ -26,3 +26,17 @@
     white-space: normal;
   }
 }
+
+.sensors {
+  --min-height: 32px;
+  font-size: 0.82rem;
+
+  .reading + .reading {
+    margin-inline-start: 14px;
+  }
+}
+
+// Stale readings stay visible but stop looking authoritative.
+.sensors--stale {
+  opacity: 0.55;
+}

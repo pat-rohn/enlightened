@@ -29,3 +29,32 @@
     <ion-icon slot="icon-only" name="refresh"></ion-icon>
   </ion-button>
 </ion-item>
+
+<!-- Nothing can be read from a tokened device without the token, so the field
+     has to be reachable from wherever the user happens to be. -->
+<ion-item lines="full" *ngIf="needsToken()" class="unlock">
+  <ion-input
+    type="password"
+    label="API token"
+    labelPlacement="stacked"
+    autocomplete="current-password"
+    [value]="tokenDraft()"
+    (ionInput)="tokenDraft.set($any($event.target).value)"
+    (keyup.enter)="unlock()"
+  ></ion-input>
+  <ion-button slot="end" size="small" [disabled]="!tokenDraft().trim()" (click)="unlock()">
+    Unlock
+  </ion-button>
+</ion-item>
+
+<!-- Absent, not empty, on a device with no sensors. -->
+<ion-item lines="full" *ngIf="sensors().length > 0" class="sensors"
+          [class.sensors--stale]="sensorsStale()">
+  <ion-label>
+    <p>
+      <span *ngFor="let reading of sensors()" class="reading">
+        {{ reading.name }} <b>{{ reading.value | number:'1.0-1' }}</b> {{ reading.unit }}
+      </span>
+    </p>
+  </ion-label>
+</ion-item>

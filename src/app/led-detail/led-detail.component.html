@@ -26,12 +26,38 @@
         </ion-button>
       </div>
 
-      <!-- The armed alarm takes the light over, so say so once and offer a way
-           out rather than leaving a warning with nothing to act on. -->
-      <div class="alarm-note" *ngIf="alarmArmed()">
+      <!-- What is actually driving the strip, from the device rather than
+           inferred. A sunrise running, a sensor holding it in pulse mode and
+           an MQTT write all look identical from here otherwise -- the slider
+           simply jumps back. -->
+      <div class="alarm-note" *ngIf="lightOwner() === 'sunrise'">
+        <ion-note color="success">
+          <ion-icon name="sunny-outline" aria-hidden="true"></ion-icon>
+          A sunrise is running, so it is driving the light. Changes here will be
+          overwritten.
+        </ion-note>
+      </div>
+      <div class="alarm-note" *ngIf="lightOwner() === 'sensor'">
+        <ion-note color="warning">
+          <ion-icon name="thermometer-outline" aria-hidden="true"></ion-icon>
+          A sensor reading is driving the light, and will set it again at the
+          next measurement.
+        </ion-note>
+      </div>
+      <div class="alarm-note" *ngIf="lightOwner() === 'mqtt'">
+        <ion-note color="warning">
+          <ion-icon name="cloud-outline" aria-hidden="true"></ion-icon>
+          MQTT last set this light and may set it again.
+        </ion-note>
+      </div>
+
+      <!-- The armed alarm takes the light over later, so say so once and offer
+           a way out rather than leaving a warning with nothing to act on. -->
+      <div class="alarm-note" *ngIf="alarmArmed() && lightOwner() !== 'sunrise'">
         <ion-note color="warning">
           <ion-icon name="alarm-outline" aria-hidden="true"></ion-icon>
-          The sunrise alarm is armed, so it controls the light.
+          The sunrise alarm is armed, so it will take the light over when it
+          goes off.
         </ion-note>
         <div class="alarm-actions">
           <ion-button size="small" fill="outline" (click)="openAlarm()">Open alarm</ion-button>

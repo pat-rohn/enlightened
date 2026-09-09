@@ -26,7 +26,7 @@ describe('SettingsViewComponent', () => {
 
     storageSvc = jasmine.createSpyObj<LocalstorageService>(
       'LocalstorageService',
-      ['readSettings', 'writeSettings', 'getSettings'],
+      ['readSettings', 'writeSettings', 'getSettings', 'setApiToken'],
       { settings: { CurrentDevice: device, KnownDevices: [device] } as any },
     );
     storageSvc.readSettings.and.returnValue(Promise.resolve({
@@ -100,17 +100,17 @@ describe('SettingsViewComponent', () => {
   it('persists a newly entered API token even when the apply is rejected', async () => {
     const current: Device = { Name: 'test', Address: '1.2.3.4' };
     ledSvc.currentDevice = current;
-    const stored = { CurrentDevice: current, KnownDevices: [current] };
-    storageSvc.getSettings.and.returnValue(stored as never);
+    storageSvc.setApiToken.and.resolveTo();
     ledSvc.applyDeviceSettings.and.returnValue(
       throwError(() => ({ status: 401, message: 'unauthorized' })));
     component.deviceConfig = { ApiToken: 'secret-token' } as unknown as DeviceSettings;
 
     await component.clickedApplyDeviceConfig();
 
-    expect(current.ApiToken).toBe('secret-token');
-    expect(stored.CurrentDevice.ApiToken).toBe('secret-token');
-    expect(storageSvc.writeSettings).toHaveBeenCalled();
+    // Stored before the write, not after: every endpoint is token-gated, so
+    // saving only on success is a trap -- the apply itself 401s and the token
+    // the user just typed is lost.
+    expect(storageSvc.setApiToken).toHaveBeenCalledWith('1.2.3.4', 'secret-token');
     expect(component.enableSave).toBeTrue();
   });
 

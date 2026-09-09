@@ -25,6 +25,16 @@ interface ButtonPreset {
 }
 
 /**
+ * How long to keep re-reading the light after a simulated button press.
+ *
+ * The firmware applies a queued press on its next loop pass. Firmware from
+ * 2026-09-09 does that within milliseconds; before it, the press waited for the
+ * device's slow tick -- half a second, or ten while sensor discovery backs off.
+ * The schedule covers both without hammering the device.
+ */
+const PRESS_READBACK_DELAYS_MS = [150, 350, 600, 1000, 1500, 2000, 3000, 4000];
+
+/**
  * The light screen.
  *
  * Scoped by what this app is for: an alarm clock plus a configuration tool.
@@ -47,6 +57,9 @@ export class LedDetailComponent implements OnInit, OnDestroy {
 
   private readonly destroy$ = new Subject<void>();
   private readonly save$ = new Subject<void>();
+
+  /** Identifies the most recent press, so an older read-back can stand down. */
+  private pressCount = 0;
 
   // Reactive state. Signal writes schedule change detection on their own, so a
   // device reply that lands outside Angular's zone (CapacitorHttp) refreshes the
@@ -188,21 +201,65 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     this.onSave();
   }
 
-  onButton1(): void {
-    this.pressButton('1');
+  onButton1(): Promise<void> {
+    return this.pressButton('1');
   }
 
-  onButton2(): void {
-    this.pressButton('2');
+  onButton2(): Promise<void> {
+    return this.pressButton('2');
   }
 
-  private pressButton(nr: string): void {
-    this.ledcontrolService.pressButton(nr).pipe(
-      switchMap(() => this.ledcontrolService.getLedStatus()),
-    ).subscribe({
-      next: (led) => { if (led != null) this.applyLEDStatus(led); },
-      error: (err) => console.error('Button ' + nr + ' failed: ' + err),
-    });
+  private async pressButton(nr: string): Promise<void> {
+    const press = ++this.pressCount;
+    try {
+      await firstValueFrom(this.ledcontrolService.pressButton(nr));
+    } catch (err) {
+      console.error('Button ' + nr + ' failed: ' + err);
+      return;
+    }
+    await this.readBackAfterPress(press);
+  }
+
+  /**
+   * Reads the light back until it reflects the press.
+   *
+   * `/api/buttonN` only sets a flag; the firmware acts on it in its loop, so a
+   * read taken straight after the 200 answers with the state from *before* the
+   * press -- which left the swatch, the sliders and the mode a press behind,
+   * and further behind with every tap. Reading once after a fixed pause is no
+   * better: how long that loop takes depends on what else the device is doing.
+   *
+   * So: read repeatedly, stop as soon as something differs, and keep whatever
+   * came back last if nothing does (two presets holding the same colour look
+   * identical over the wire, and a press can legitimately change nothing).
+   */
+  private async readBackAfterPress(press: number): Promise<void> {
+    const before = this.lightFingerprint();
+
+    for (const delay of PRESS_READBACK_DELAYS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      // A newer press owns the screen; its own read-back is authoritative.
+      if (press !== this.pressCount) return;
+
+      let led: LEDStatusJSON | undefined;
+      try {
+        led = await firstValueFrom(this.ledcontrolService.getLedStatus());
+      } catch {
+        // The service has already said so; polling a device that is not
+        // answering would only repeat it.
+        return;
+      }
+      if (led == null) continue;
+
+      this.applyLEDStatus(led);
+      if (this.lightFingerprint() !== before) return;
+    }
+  }
+
+  /** Everything about the light this screen shows, for spotting a change. */
+  private lightFingerprint(): string {
+    const s = this.ledStatus();
+    return `${s.mode.id}:${s.red},${s.green},${s.blue}:${s.brightness}`;
   }
 
   // --- Alarm ----------------------------------------------------------------

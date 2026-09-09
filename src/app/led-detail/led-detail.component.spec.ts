@@ -5,7 +5,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { LedDetailComponent } from './led-detail.component';
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { LocalstorageService } from '../services/localstorage.service';
-import { LED_CAMPFIRE, LED_OFF, LIGHT_SECOND, LIGHT_THIRD } from '../ledstatus';
+import { LED_CAMPFIRE, LED_OFF, LEDMode, LIGHT_SECOND, LIGHT_THIRD } from '../ledstatus';
 import { DeviceSettings } from '../settings';
 
 describe('LedDetailComponent', () => {
@@ -45,6 +45,52 @@ describe('LedDetailComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  // /api/buttonN only queues the press: the device answers 200 and changes the
+  // light on a later loop pass. Reading once, straight away, left the screen a
+  // press behind -- and further behind with every tap.
+  it('keeps reading the light until the device has acted on a press', fakeAsync(() => {
+    component.ngOnInit();
+    tick(300);
+
+    // What the screen already shows, i.e. the state before the press lands.
+    const before = { Red: 0, Green: 0, Blue: 0, Brightness: 35, Mode: LEDMode.off, Message: '' };
+    const after = { Red: 255, Green: 120, Blue: 0, Brightness: 100, Mode: LEDMode.on, Message: '' };
+    let reads = 0;
+    ledSvc.pressButton.and.returnValue(of({} as any));
+    ledSvc.getLedStatus.and.callFake(() => of((++reads < 3 ? before : after) as any));
+
+    component.onButton1();
+
+    tick(150);                       // first read -- the device has not acted yet
+    expect(component.ledStatus().mode.id).toBe(LEDMode.off);
+
+    tick(350 + 600);                 // by the third read it has
+    expect(component.ledStatus().mode.id).toBe(LEDMode.on);
+    expect(component.ledStatus().red).toBe(255);
+    expect(component.ledStatus().brightness).toBe(100);
+
+    // Having seen the change, it stops asking.
+    const settled = reads;
+    tick(20000);
+    expect(reads).toBe(settled);
+  }));
+
+  it('gives up re-reading when the device stops answering', fakeAsync(() => {
+    component.ngOnInit();
+    tick(300);
+
+    ledSvc.pressButton.and.returnValue(of({} as any));
+    ledSvc.getLedStatus.and.returnValue(throwError(() => new Error('unreachable')));
+    ledSvc.getLedStatus.calls.reset();
+
+    component.onButton1();
+    tick(150);
+    expect(ledSvc.getLedStatus).toHaveBeenCalledTimes(1);
+
+    tick(20000);
+    expect(ledSvc.getLedStatus).toHaveBeenCalledTimes(1);
+  }));
 
   // A burst of slider moves inside the debounce window collapses to a single write.
   it('coalesces rapid saves into one request', fakeAsync(() => {

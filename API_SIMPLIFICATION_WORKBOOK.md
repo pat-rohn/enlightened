@@ -112,6 +112,19 @@ model fields it does not use just to avoid resetting them — the reason
 `AnalogSensorPin0/1`, `OneWirePin`, `DeepSleepTime`, `BufferedValues` and
 `MeasureInterval` were added in the first place.
 
+## Status
+
+All three phases are implemented; 139 tests pass, `ng build` and `ng lint` are
+clean. The firmware half is done and verified on hardware — see the paired
+workbook.
+
+One thing changed while implementing: `DeviceSettings` keeps its full field
+list. The workbook expected it to shrink, but the fields it grew to avoid
+resetting (`AnalogSensorPin0/1`, `OneWirePin`, `DeepSleepTime`,
+`BufferedValues`, `MeasureInterval`) are now genuinely rendered by the settings
+screen. What went away is the *reason* they were mandatory: writes are partial,
+so nothing is reset by omission any more.
+
 ## Phases
 
 Each is independently shippable **against the new firmware**, and the three

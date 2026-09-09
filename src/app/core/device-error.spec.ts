@@ -55,6 +55,7 @@ describe('classifyDeviceError', () => {
       }),
       'applyDeviceSettings',
       'Schlafzimmer',
+      { writes: true },
     );
 
     expect(error.kind).toBe('rejected');
@@ -62,6 +63,32 @@ describe('classifyDeviceError', () => {
     expect(error.message).toContain('Monday: Invalid alarm time: 25:99');
     // With a concrete reason there is nothing generic worth adding.
     expect(error.action).toBeUndefined();
+  });
+
+  // A read cannot have "the change" refused, and there are no values to
+  // re-check either: the alarm screen's own status request used to say both.
+  it('words a refused read as a request, without a values nudge', () => {
+    const error = classifyDeviceError(
+      new HttpErrorResponse({ status: 404 }),
+      'Get Status',
+      'PaddyLight',
+    );
+
+    expect(error.kind).toBe('rejected');
+    expect(error.message).toBe('PaddyLight refused the request.');
+    expect(error.action).toBeUndefined();
+  });
+
+  it('words a refused write as a change, and says what to do about it', () => {
+    const error = classifyDeviceError(
+      new HttpErrorResponse({ status: 400 }),
+      'applyDeviceSettings',
+      'PaddyLight',
+      { writes: true },
+    );
+
+    expect(error.message).toBe('PaddyLight rejected the change.');
+    expect(error.action).toContain('values you entered');
   });
 
   // Older firmware, and the LED routes, hand back a JSON string rather than a

@@ -19,6 +19,12 @@ export type DeviceErrorKind =
   /** The device answered successfully with something we could not read. */
   | 'malformed';
 
+/** What the failed call was trying to do, for wording the sentence. */
+export interface DeviceErrorContext {
+  /** True when the call changed something on the device: a save, a button, a restart. */
+  readonly writes?: boolean;
+}
+
 export interface DeviceError {
   readonly kind: DeviceErrorKind;
   /** One sentence, safe to show as-is. Never contains transport jargon. */
@@ -74,6 +80,7 @@ export function classifyDeviceError(
   error: unknown,
   operation: string,
   deviceName?: string,
+  options: DeviceErrorContext = {},
 ): DeviceError {
   const subject = deviceName && deviceName.length > 0 ? deviceName : 'the device';
 
@@ -132,12 +139,18 @@ export function classifyDeviceError(
   }
 
   if (error.status >= 400) {
+    // Half the operations here only read, and telling someone their reading of
+    // the alarm screen was "rejected as a change" sends them looking for an
+    // edit they never made.
+    const refusal = options.writes ? 'rejected the change' : 'refused the request';
     return {
       kind: 'rejected',
       // The firmware's reason is the useful part when there is one: it names
       // the field it refused, e.g. "Monday: Invalid alarm time: 25:99".
-      message: detail ? `${subject} rejected the change: ${detail}` : `${subject} rejected the change.`,
-      action: detail ? undefined : 'Check the values you entered.',
+      message: detail ? `${subject} ${refusal}: ${detail}` : `${subject} ${refusal}.`,
+      // There is nothing to re-check on a read, so the generic nudge is only
+      // offered when the user actually sent values.
+      action: !detail && options.writes ? 'Check the values you entered.' : undefined,
       detail,
       status: error.status,
       operation,

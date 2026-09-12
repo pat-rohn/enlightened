@@ -186,6 +186,7 @@ export class DeviceInventoryStore {
         }]);
         if (this._primaryAddress() == null || this._entries().length === 1) {
           this._primaryAddress.set(trimmed);
+          this.service.setDevice(locked);
         }
         await this.persist();
         return undefined;
@@ -203,9 +204,12 @@ export class DeviceInventoryStore {
         lastSeen: new Date(),
       }]);
       // The first device to answer becomes the primary one, so a fresh install
-      // does not leave every screen pointing at nothing.
+      // does not leave every screen pointing at nothing -- and it is switched
+      // to now, not at the next start, since there was nothing to talk to
+      // before it.
       if (this._primaryAddress() == null || this._entries().length === 1) {
         this._primaryAddress.set(trimmed);
+        this.service.setDevice(device);
       }
       await this.persist();
       return undefined;
@@ -226,9 +230,19 @@ export class DeviceInventoryStore {
     await this.persist();
   }
 
+  /**
+   * Makes a device the primary one -- and switches to it now.
+   *
+   * Primary is what the app starts on. Tapping the star is also the most
+   * explicit "I want this device" there is, and the confirmation says it now
+   * carries the alarm and light controls, so it switches too rather than
+   * waiting for a restart to take effect.
+   */
   async setPrimary(address: string): Promise<void> {
-    if (!this._entries().some((entry) => entry.device.Address === address)) return;
+    const entry = this._entries().find((e) => e.device.Address === address);
+    if (entry == null) return;
     this._primaryAddress.set(address);
+    this.service.setDevice(entry.device);
     await this.persist();
   }
 

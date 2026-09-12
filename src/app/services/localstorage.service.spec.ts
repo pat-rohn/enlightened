@@ -20,6 +20,21 @@ describe('LocalstorageService', () => {
     expect(service).toBeTruthy();
   });
 
+  // The stored primary is the device the app *starts* on. It used to reassert
+  // itself on every write, so a sweep persisting what it learned was enough to
+  // pull the app back off the device the user had opened, mid-session.
+  it('does not switch the app back to the stored device when saving', async () => {
+    await service.ready;             // startup selection, which is the one that counts
+    ledSvc.setDevice.calls.reset();
+
+    await service.writeSettings({
+      CurrentDevice: { Name: 'Primary', Address: '1.2.3.4' },
+      KnownDevices: [{ Name: 'Primary', Address: '1.2.3.4' }],
+    } as Settings);
+
+    expect(ledSvc.setDevice).not.toHaveBeenCalled();
+  });
+
   describe('setApiToken', () => {
     /** Puts a known settings object in place and reports what got written. */
     function withDevices(devices: Device[], current = devices[0]): Settings {

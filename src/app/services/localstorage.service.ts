@@ -58,11 +58,20 @@ export class LocalstorageService {
 
   }
 
+  /**
+   * Stores the settings. Does not change which device the app is talking to.
+   *
+   * It used to re-select `CurrentDevice` on every write, which made the stored
+   * primary reassert itself as a side effect of saving anything: opening
+   * another device and then returning to the Devices tab was enough, because
+   * the sweep persists what it learned, and the app would silently switch back
+   * mid-session. `CurrentDevice` is the device the app *starts* on. Switching
+   * is a deliberate act, so it is done at the two places a user performs one.
+   */
   async writeSettings(settings: Settings) {
     console.log("write settings:" + JSON.stringify(settings));
     await Preferences.set({ key: this.settingKey, value: JSON.stringify(settings) })
     this.settings = settings;
-    this.ledControlService.setDevice(settings.CurrentDevice);
   }
 
   getSettings() {

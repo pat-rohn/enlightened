@@ -20,7 +20,8 @@ describe('DeviceInventoryStore', () => {
 
   function configure(devices: Device[] = [lamp, sensor], current: Device = lamp) {
     written = [];
-    service = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', ['getDeviceSettings']);
+    service = jasmine.createSpyObj<LedcontrolService>(
+      'LedcontrolService', ['getDeviceSettings', 'setDevice']);
     service.getDeviceSettings.and.returnValue(of(config()));
 
     // Stateful like the real one: `ready` resolves once with the settings as
@@ -94,6 +95,17 @@ describe('DeviceInventoryStore', () => {
     expect(store.entries().map((e) => e.device.Address)).toContain('9.9.9.9');
     expect(written[written.length - 1].KnownDevices.map((d) => d.Address))
       .toContain('9.9.9.9');
+  });
+
+  // Primary is what the app starts on, and the confirmation promises the
+  // switch takes effect now -- not after a restart.
+  it('switches to a device when it is made primary', async () => {
+    await store.load();
+
+    await store.setPrimary('5.6.7.8');
+
+    expect(service.setDevice).toHaveBeenCalledWith(
+      jasmine.objectContaining({ Address: '5.6.7.8' }));
   });
 
   it('splits the devices that answered from those that did not', async () => {

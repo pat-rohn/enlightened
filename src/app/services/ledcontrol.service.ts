@@ -93,14 +93,16 @@ export class LedcontrolService {
         if (status.apiVersion !== SUPPORTED_API_VERSION) {
           throw new ApiVersionMismatch(status.apiVersion);
         }
-        this.deviceStore.setStatus(status);
+        if (device == null) {
+          this.deviceStore.setStatus(status);
+        }
         return status;
       }),
     );
     // Probing some *other* address (adding a device) must not overwrite the
     // selected device's status.
     return device != null
-      ? request.pipe(catchError(this.handleError<DeviceStatus>('Get Status')))
+      ? request.pipe(catchError(this.handleProbeError<DeviceStatus>('Get Status', target)))
       : this.track('Get Status', request);
   }
 
@@ -116,7 +118,8 @@ export class LedcontrolService {
       }),
     );
     return device != null
-      ? request.pipe(catchError(this.handleError<DeviceSettings>('Get Device Settings')))
+      ? request.pipe(
+        catchError(this.handleProbeError<DeviceSettings>('Get Device Settings', target)))
       : this.track('Get Device Settings', request);
   }
 
@@ -180,6 +183,23 @@ export class LedcontrolService {
       this.deviceStore.markFailed(classified);
       console.error(`${operation} failed (${classified.kind})`, error);
       this.presentDeviceError(classified);
+      return throwError(() => error);
+    };
+  }
+
+  /**
+   * A probe asks some *other* address whether anything is there.
+   *
+   * What it hears says nothing about the selected device, so it moves neither
+   * the status indicator nor a toast. It used to do both: sweeping five known
+   * devices with four of them switched off reported the selected device --
+   * answering perfectly well on another screen -- as not answering, four times
+   * over, and the tab the user switched to next read that stale verdict until
+   * its own refresh landed. The caller sees the original error either way.
+   */
+  private handleProbeError<T>(operation: string, device?: Device) {
+    return (error: unknown): Observable<T> => {
+      console.warn(`${operation} failed for ${device?.Address}`, error);
       return throwError(() => error);
     };
   }

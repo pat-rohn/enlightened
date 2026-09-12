@@ -118,6 +118,30 @@ describe('LedcontrolService', () => {
     expect(toast.create).not.toHaveBeenCalled();
   });
 
+  // The inventory sweep asks every known address, one at a time, whether it is
+  // there. A household with four devices switched off used to report the
+  // selected device -- answering perfectly well -- as not answering four times
+  // over, and the tab the user opened next read that stale verdict until its
+  // own refresh landed seconds later.
+  it('does not let a probe of another address disturb the selected device',
+     async () => {
+       service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+       const reading = firstValueFrom(service.getStatus());
+       http.expectOne('http://10.0.0.7/api/status').flush(statusBody());
+       await reading;
+       expect(store.connection()).toBe('online');
+
+       const probe = firstValueFrom(
+         service.getDeviceSettings({ Name: 'Other', Address: '10.0.0.9' }));
+       http.expectOne('http://10.0.0.9/api/config')
+         .error(new ProgressEvent('error'), { status: 0 });
+
+       await expectAsync(probe).toBeRejected();
+       expect(store.connection()).toBe('online');
+       expect(store.lastError()).toBeUndefined();
+       expect(toast.create).not.toHaveBeenCalled();
+     });
+
   it('reports a 401 on a read as an authorization problem', async () => {
     service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
 

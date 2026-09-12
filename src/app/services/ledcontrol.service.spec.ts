@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ToastController } from '@ionic/angular';
+
+import { TOAST_ANCHOR_ID } from '../tabs/toast-anchor';
 import { firstValueFrom } from 'rxjs';
 
 import { LedcontrolService } from './ledcontrol.service';
@@ -56,6 +58,15 @@ describe('LedcontrolService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  // A plain bottom toast lands on top of the tab bar and takes the tabs away
+  // for the seconds it is up. Anchoring it to the bar keeps it off them.
+  it('raises toasts above the tab bar', async () => {
+    await service.presentToast('Saved.');
+
+    expect(toast.create).toHaveBeenCalledWith(
+      jasmine.objectContaining({ position: 'bottom', positionAnchor: TOAST_ANCHOR_ID }));
   });
 
   // Selecting a device used to fire a /api/version probe whose only purpose

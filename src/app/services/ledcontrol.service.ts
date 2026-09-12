@@ -10,6 +10,7 @@ import {
   DeviceError, DeviceErrorContext, classifyDeviceError, describeDeviceError,
 } from '../core/device-error';
 import { DeviceStore } from '../core/device.store';
+import { TOAST_ANCHOR_ID } from '../tabs/toast-anchor';
 import { DeviceStatus, SUPPORTED_API_VERSION, toDeviceStatus } from '../adapters/device-status';
 
 /**
@@ -199,6 +200,12 @@ export class LedcontrolService {
     const toast = await this.toastController.create({
       message: message,
       duration: duration,
+      // A bottom toast covers the tab bar, so a message about a failed write
+      // takes the tabs away for as long as it is up. Anchoring it to the tab
+      // bar keeps it within thumb reach but lifts it clear of the buttons.
+      // The bar is mounted on every route, so the anchor is always there.
+      position: 'bottom',
+      positionAnchor: TOAST_ANCHOR_ID,
     });
     toast.present();
   }

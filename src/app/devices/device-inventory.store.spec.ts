@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { DeviceInventoryStore, isValidDeviceAddress } from './device-inventory.store';
 import { LedcontrolService } from '../services/ledcontrol.service';
@@ -23,9 +23,19 @@ describe('DeviceInventoryStore', () => {
     service = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', ['getDeviceSettings']);
     service.getDeviceSettings.and.returnValue(of(config()));
 
+    // Stateful like the real one: `ready` resolves once with the settings as
+    // they were at startup, while `getSettings` keeps up with what was written.
+    // A mock where both returned the same object hid a whole class of bug.
+    let stored: Settings = { CurrentDevice: current, KnownDevices: devices } as Settings;
+    const startup = stored;
     const storage = {
-      ready: Promise.resolve({ CurrentDevice: current, KnownDevices: devices } as Settings),
-      writeSettings: (settings: Settings) => { written.push(settings); return Promise.resolve(); },
+      ready: Promise.resolve(startup),
+      getSettings: () => stored,
+      writeSettings: (settings: Settings) => {
+        written.push(settings);
+        stored = settings;
+        return Promise.resolve();
+      },
     } as unknown as LocalstorageService;
 
     TestBed.resetTestingModule();
@@ -46,6 +56,44 @@ describe('DeviceInventoryStore', () => {
 
     expect(store.entries().length).toBe(2);
     expect(store.primaryAddress()).toBe('1.2.3.4');
+  });
+
+  // The bug: `storage.ready` resolves once, with the settings as they were at
+  // startup, and every later `load` re-seeded the list from that snapshot. A
+  // device added since then vanished -- and the next write put the shorter
+  // list on disk, so it was gone for good. Opening a device's config page is
+  // enough to trigger it, because that page loads the inventory.
+  it('keeps a device that was added since startup when the list is reloaded',
+     async () => {
+       await store.load();
+       await store.add('9.9.9.9');
+
+       await store.load();
+
+       expect(store.entries().map((e) => e.device.Address)).toContain('9.9.9.9');
+     });
+
+  // Same shape, one layer down: the sweep replaced the whole list with the
+  // snapshot it took when it started, so anything added mid-sweep was dropped.
+  it('keeps a device added while a sweep is still running', async () => {
+    await store.load();
+    // Held open so the add lands while the probes are still in flight -- one
+    // per known device, all of which have to answer for the sweep to finish.
+    const pending: ((value: DeviceSettings) => void)[] = [];
+    service.getDeviceSettings.and.returnValue(
+      new Observable<DeviceSettings>((subscriber) => {
+        pending.push((value) => { subscriber.next(value); subscriber.complete(); });
+      }));
+
+    const sweeping = store.sweep();
+    service.getDeviceSettings.and.returnValue(of(config()));
+    await store.add('9.9.9.9');
+    pending.forEach((answer) => answer(config()));
+    await sweeping;
+
+    expect(store.entries().map((e) => e.device.Address)).toContain('9.9.9.9');
+    expect(written[written.length - 1].KnownDevices.map((d) => d.Address))
+      .toContain('9.9.9.9');
   });
 
   it('splits the devices that answered from those that did not', async () => {

@@ -50,6 +50,7 @@ export class DeviceInventoryStore {
   private readonly _primaryAddress = signal<string | undefined>(undefined);
   private readonly _sweeping = signal(false);
   private readonly _adding = signal(false);
+  private persistChain: Promise<void> = Promise.resolve();
 
   readonly entries = this._entries.asReadonly();
   readonly sweeping = this._sweeping.asReadonly();
@@ -69,17 +70,35 @@ export class DeviceInventoryStore {
     this._entries().every((entry) => entry.lastSeen == null));
 
   async load(): Promise<void> {
-    const settings = await this.storage.ready;
-    this.adopt(settings);
+    // `ready` resolves once, with the settings as they were at startup, and
+    // keeps handing out that same object forever. Adopting it after a device
+    // had been added re-seeded the list from the pre-add snapshot, so the new
+    // device disappeared -- and the next persist wrote the shorter list back,
+    // which is what made it stay gone. Await `ready` for its ordering, then
+    // read what is actually stored now.
+    await this.storage.ready;
+    this.adopt(this.storage.getSettings());
   }
 
+  /**
+   * Re-seeds the list from storage, keeping what the last sweep learned.
+   *
+   * Reachability is not in storage, so a plain re-seed would throw away every
+   * state and drop each row back to 'unknown' -- the list would go blank on a
+   * screen that merely reloaded it, such as opening a device's config page.
+   */
   private adopt(settings: Settings): void {
     this._primaryAddress.set(settings.CurrentDevice?.Address);
-    this._entries.set(settings.KnownDevices.map((device) => ({
-      device,
-      state: 'unknown' as ReachabilityState,
-      lastSeen: device.LastSeenIso ? new Date(device.LastSeenIso) : undefined,
-    })));
+    this._entries.set(settings.KnownDevices.map((device) => {
+      const known = this.entryFor(device.Address);
+      return {
+        ...known,
+        device,
+        state: known?.state ?? ('unknown' as ReachabilityState),
+        lastSeen: known?.lastSeen
+          ?? (device.LastSeenIso ? new Date(device.LastSeenIso) : undefined),
+      };
+    }));
   }
 
   /**
@@ -118,7 +137,14 @@ export class DeviceInventoryStore {
     });
 
     const results = await Promise.all(probes);
-    this._entries.set(results);
+    // Merge by address rather than replacing the list with the snapshot taken
+    // when the sweep started. A device added while the sweep was in flight is
+    // not in that snapshot, so replacing dropped it -- and a device removed
+    // meanwhile must not come back, which is why the current list, not the
+    // result set, decides who is in it.
+    const probed = new Map(results.map((entry) => [entry.device.Address, entry]));
+    this._entries.update((entries) =>
+      entries.map((entry) => probed.get(entry.device.Address) ?? entry));
     this._sweeping.set(false);
     await this.persist();
   }
@@ -214,9 +240,17 @@ export class DeviceInventoryStore {
    * Writes the list back, carrying the API token and last-seen time with each
    * address so neither is lost when a device is renamed.
    */
-  private async persist(): Promise<void> {
-    const entries = this._entries();
-    const devices: Device[] = entries.map((entry) => ({
+  private persist(): Promise<void> {
+    // One write at a time. A sweep and an add both persist, and two writes in
+    // flight together can land in either order: the loser's list -- one device
+    // short, because it was built before the add -- is then what stays on disk.
+    const next = this.persistChain.catch(() => undefined).then(() => this.writeEntries());
+    this.persistChain = next;
+    return next;
+  }
+
+  private async writeEntries(): Promise<void> {
+    const devices: Device[] = this._entries().map((entry) => ({
       ...entry.device,
       Name: entry.reportedName || entry.device.Name,
       LastSeenIso: entry.lastSeen?.toISOString() ?? entry.device.LastSeenIso,
@@ -227,7 +261,15 @@ export class DeviceInventoryStore {
     if (primary == null) return;
 
     await this.storage.writeSettings({ CurrentDevice: primary, KnownDevices: devices });
-    this._entries.set(entries.map((entry, index) => ({ ...entry, device: devices[index] })));
+    // Fold the written form back in by address. Re-setting the list from the
+    // array built above would undo anything added or removed while the write
+    // was in flight, positionally at that -- one added device and every later
+    // row would be carrying the wrong device.
+    const written = new Map(devices.map((device) => [device.Address, device]));
+    this._entries.update((entries) => entries.map((entry) => {
+      const device = written.get(entry.device.Address);
+      return device == null ? entry : { ...entry, device };
+    }));
   }
 }
 

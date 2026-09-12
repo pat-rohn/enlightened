@@ -106,8 +106,8 @@
 <ng-template #noConfig>
   <ion-item lines="none">
     <ion-label class="wrap muted">
-      <h2>No settings loaded</h2>
-      <p>The device has not sent its settings. Pull down to try again.</p>
+      <h2>{{ noConfigTitle }}</h2>
+      <p *ngIf="noConfigReason">{{ noConfigReason }}</p>
     </ion-label>
   </ion-item>
 </ng-template>

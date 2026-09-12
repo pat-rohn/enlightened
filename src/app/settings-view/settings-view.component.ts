@@ -70,6 +70,39 @@ export class SettingsViewComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
+  /**
+   * The form is empty. Say why, rather than leaving "pull down to try again"
+   * as the only explanation for a device that is switched off or wants a
+   * token -- pulling down will not fix either.
+   *
+   * The page stays put rather than bouncing back to the list: a device that
+   * answered with a 401 needs its token typed in, and the field for that is
+   * on this screen.
+   */
+  get noConfigTitle(): string {
+    return this.deviceStore.connection() === 'connecting'
+      ? 'Reading the settings…'
+      : 'No settings loaded';
+  }
+
+  get noConfigReason(): string {
+    switch (this.deviceStore.connection()) {
+      case 'connecting':
+        return '';
+      case 'unauthorized':
+        return 'This device will not hand over its settings without its API '
+          + 'token. Enter it above.';
+      case 'incompatible':
+        return 'This device runs firmware this app does not speak. Update the '
+          + 'device and open it again.';
+      case 'unreachable':
+        return 'This device is not answering. It may be switched off, or on a '
+          + 'different network than this phone.';
+      default:
+        return 'The device has not sent its settings. Pull down to try again.';
+    }
+  }
+
   private adopt(config: DeviceSettings) {
     this.deviceConfig = config;
     this.savedConfigJson = JSON.stringify(config);

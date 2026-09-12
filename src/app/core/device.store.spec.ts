@@ -81,18 +81,37 @@ describe('DeviceStore', () => {
     expect(store.deviceName()).toBe('Lamp renamed');
   });
 
-  // Requests fire constantly (polling, tab entry, sliders). Only the first one
-  // may show "Connecting…"; later ones must not flicker a live status line.
-  it('only reports connecting from a resting state', () => {
+  // Requests fire constantly (polling, tab entry, sliders), and a live status
+  // line must not flicker because one of them started.
+  it('does not report connecting over a device that is answering', () => {
     store.markConnecting();
     expect(store.connection()).toBe('connecting');
 
     store.markOnline();
     store.markConnecting();
     expect(store.connection()).toBe('online');
+  });
 
+  // "Not answering" is a verdict on the attempt that just failed. Leaving it up
+  // while the next attempt is in flight is how a screen came to report a device
+  // as disconnected for a couple of seconds before it said Connected.
+  it('drops a stale unreachable verdict once a new attempt starts', () => {
     store.markFailed(failure('unreachable'));
+
     store.markConnecting();
-    expect(store.connection()).toBe('unreachable');
+
+    expect(store.connection()).toBe('connecting');
+  });
+
+  // Standing facts about the device, not about one request -- and blanking the
+  // token state would take the token field away mid-typing.
+  it('keeps the token and firmware verdicts while re-checking', () => {
+    store.markFailed(failure('unauthorized'));
+    store.markConnecting();
+    expect(store.connection()).toBe('unauthorized');
+
+    store.markFailed(failure('incompatible'));
+    store.markConnecting();
+    expect(store.connection()).toBe('incompatible');
   });
 });

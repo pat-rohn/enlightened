@@ -87,9 +87,20 @@ export class DeviceStore {
   }
 
   markConnecting(): void {
-    // Only from a resting state: a poll starting while we already know the
-    // device is online should not blank a working status line.
-    if (this._connection() === 'idle') {
+    // Online stays online: a poll starting while we already know the device is
+    // answering should not blank a working status line.
+    //
+    // `unreachable` does not stay. It is a verdict on the previous attempt,
+    // and leaving it up while the next one is in flight is how a screen came
+    // to say "Not answering" for a couple of seconds about a device that was
+    // about to answer. "Connecting…" is what we actually know at that point.
+    //
+    // The two standing states -- wrong token, wrong firmware -- stay as well.
+    // They describe the device rather than the request, and clearing
+    // `unauthorized` would pull the token field out from under someone in the
+    // middle of typing into it.
+    const connection = this._connection();
+    if (connection === 'idle' || connection === 'unreachable') {
       this._connection.set('connecting');
     }
   }

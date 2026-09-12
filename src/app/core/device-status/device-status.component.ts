@@ -76,7 +76,10 @@ export class DeviceStatusComponent {
   /** The remedy, when there is one — the sentence itself is already in the toast. */
   readonly hint = computed(() => {
     const error = this.error();
-    if (error == null || this.connection() === 'online') return '';
+    const connection = this.connection();
+    // Not while a check is in flight: the remedy for the last failure is not
+    // something to be reading under the word "Connecting…".
+    if (error == null || connection === 'online' || connection === 'connecting') return '';
     return error.action ?? '';
   });
 

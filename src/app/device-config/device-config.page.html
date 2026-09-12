@@ -8,11 +8,23 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <ion-refresher slot="fixed" (ionRefresh)="view.handleRefresh($event)">
-    <ion-refresher-content></ion-refresher-content>
-  </ion-refresher>
+  <!-- Nothing renders until the device is chosen. The form reads its device
+       the moment it is created, and the status row would otherwise be
+       reporting on whichever device was selected before this one. -->
+  <ng-container *ngIf="device()">
+    <ion-refresher slot="fixed" (ionRefresh)="view.handleRefresh($event)">
+      <ion-refresher-content></ion-refresher-content>
+    </ion-refresher>
 
-  <app-device-status (retry)="view.clickedRefreshDevice()"></app-device-status>
+    <app-device-status (retry)="view.clickedRefreshDevice()"></app-device-status>
 
-  <app-settings-view #view></app-settings-view>
+    <app-settings-view #view></app-settings-view>
+  </ng-container>
+
+  <ion-item *ngIf="unknown()" lines="none">
+    <ion-label class="wrap">
+      <h2>This device is not in the list</h2>
+      <p>It may have been removed. Go back to Devices and add it again.</p>
+    </ion-label>
+  </ion-item>
 </ion-content>

@@ -55,8 +55,10 @@ export interface DeviceSettings {
   WiFiName: string;
   WiFiPassword: string;
   ApiToken: string;
+  IngestToken?: string;
   HasWiFiPassword?: boolean;
   HasApiToken?: boolean;
+  HasIngestToken?: boolean;
   DhtPin: number;
   SerialRX: number;
   SerialTX: number;

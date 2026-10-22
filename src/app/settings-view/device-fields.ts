@@ -173,6 +173,13 @@ export const FIELD_GROUPS: readonly FieldGroup[] = [
         help: 'Battery devices only. -1 keeps the device awake, which the alarm needs.',
         advanced: true,
       },
+      {
+        key: 'IngestToken',
+        label: 'Backend token',
+        type: 'password',
+        secretFlag: 'HasIngestToken',
+        help: 'Only if your backend asks devices for a token. Leave blank for none.',
+      },
       { key: 'UseMQTT', label: 'Send readings over MQTT', type: 'checkbox' },
       { key: 'MQTTTopic', label: 'MQTT topic', type: 'text', showWhen: { field: 'UseMQTT' } },
       { key: 'MQTTPort', label: 'MQTT port', type: 'number', advanced: true, showWhen: { field: 'UseMQTT' } },

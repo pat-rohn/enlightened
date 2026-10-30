@@ -85,4 +85,21 @@ export interface DeviceSettings {
   DeepSleepTime: number;
   BufferedValues: number;
   MeasureInterval: number;
+  /** Olimex MOD-LCD2.8RTP: 0 none, 1 Rev B (AR1021 touch), 2 Rev C+ (not supported yet). */
+  DisplayType?: number;
+  DisplaySCK?: number;
+  DisplayMOSI?: number;
+  DisplayCS?: number;
+  DisplayDC?: number;
+  /** GPIO on UEXT pin 3 after the SJ2 change; -1 = backlight always on. */
+  DisplayBacklight?: number;
+  DisplayRotation?: number;
+  /** 0 clock, 1 sensors, 2 both in turn. */
+  DisplayMode?: number;
+  DisplayBrightness?: number;
+  DisplayNightBrightness?: number;
+  /** "HH:MM" */
+  DisplayNightFrom?: string;
+  DisplayNightTo?: string;
+  DisplaySunrise?: boolean;
 }

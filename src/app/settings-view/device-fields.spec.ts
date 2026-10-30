@@ -15,4 +15,13 @@ describe('device fields', () => {
     expect(field?.type).toBe('password');
     expect(field?.secretFlag).toBe('HasIngestToken');
   });
+
+  it('offers every display setting the firmware stores', () => {
+    const keys = fields.map((f) => f.key);
+    for (const key of ['DisplayType', 'DisplaySCK', 'DisplayMOSI', 'DisplayCS', 'DisplayDC',
+      'DisplayBacklight', 'DisplayRotation', 'DisplayMode', 'DisplayBrightness',
+      'DisplayNightBrightness', 'DisplayNightFrom', 'DisplayNightTo', 'DisplaySunrise']) {
+      expect(keys).withContext(key).toContain(key as FieldDef['key']);
+    }
+  });
 });

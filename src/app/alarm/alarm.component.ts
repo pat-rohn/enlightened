@@ -4,6 +4,7 @@ import {
 import { AlertController } from '@ionic/angular';
 
 import { AlarmStore } from './alarm.store';
+import { DeviceStore } from '../core/device.store';
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { assessClock } from '../adapters/device-status';
 import {
@@ -26,6 +27,10 @@ import { formatTimeOfDay, parseTimeOfDay } from '../domain/time-of-day';
 })
 export class AlarmComponent implements OnInit, OnDestroy {
   private readonly store = inject(AlarmStore);
+  private readonly deviceStore = inject(DeviceStore);
+
+  /** False on firmware without the sunrise alarm (ESP8266 sensor nodes). */
+  readonly hasAlarm = this.deviceStore.hasAlarm;
   private readonly service = inject(LedcontrolService);
   private readonly alertController = inject(AlertController);
 

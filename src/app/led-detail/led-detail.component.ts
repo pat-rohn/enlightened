@@ -14,6 +14,7 @@ import {
 import { DeviceSettings, Light } from '../settings';
 import { LocalstorageService } from '../services/localstorage.service';
 import { AlarmStore } from '../alarm/alarm.store';
+import { DeviceStore } from '../core/device.store';
 import { DeviceLight } from '../adapters/device-status';
 
 type ColorChannel = 'red' | 'green' | 'blue' | 'brightness';
@@ -54,6 +55,7 @@ export class LedDetailComponent implements OnInit, OnDestroy {
   private readonly ledcontrolService = inject(LedcontrolService);
   private readonly localStorage = inject(LocalstorageService);
   private readonly alarmStore = inject(AlarmStore);
+  private readonly deviceStore = inject(DeviceStore);
   private readonly router = inject(Router);
 
   /**
@@ -116,6 +118,11 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     this.deviceSettings()?.SunriseSettings?.IsActivated === true);
 
   readonly hasLeds = computed(() => (this.deviceSettings()?.NumberOfLEDs ?? 0) > 0);
+
+  /** False on firmware without light control (ESP8266 sensor nodes). */
+  readonly hasLamp = this.deviceStore.hasLamp;
+  /** The armed-alarm note only makes sense where there is an alarm. */
+  readonly hasAlarm = this.deviceStore.hasAlarm;
 
   /** Button 2 can be wired to fetch a URL instead of changing the light. */
   readonly button2Target = computed(() => this.deviceSettings()?.Button2GetURL ?? '');

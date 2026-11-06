@@ -1,4 +1,4 @@
-import { assessClock, toDeviceStatus } from './device-status';
+import { assessClock, hasFeature, toDeviceStatus } from './device-status';
 
 describe('toDeviceStatus', () => {
   it('decodes the firmware document', () => {
@@ -33,6 +33,31 @@ describe('toDeviceStatus', () => {
     const status = toDeviceStatus({ Time: { IsSynced: true, Utc: 'not a date' } });
 
     expect(status.clock.utc).toBeUndefined();
+  });
+});
+
+describe('hasFeature', () => {
+  it('reads the reported feature list', () => {
+    const status = toDeviceStatus({ Features: ['sensors', 'leds'] });
+
+    expect(status.features).toEqual(['sensors', 'leds']);
+    expect(hasFeature(status, 'leds')).toBeTrue();
+    expect(hasFeature(status, 'lamp')).toBeFalse();
+    expect(hasFeature(status, 'alarm')).toBeFalse();
+  });
+
+  it('treats firmware without a feature list as having everything', () => {
+    const status = toDeviceStatus({});
+
+    expect(status.features).toBeUndefined();
+    expect(hasFeature(status, 'lamp')).toBeTrue();
+    expect(hasFeature(undefined, 'alarm')).toBeTrue();
+  });
+
+  it('drops entries that are not strings', () => {
+    const status = toDeviceStatus({ Features: ['lamp', 3, null] });
+
+    expect(status.features).toEqual(['lamp']);
   });
 });
 

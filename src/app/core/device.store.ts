@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 
 import { Device } from '../settings';
 import { DeviceError } from './device-error';
-import { DeviceStatus } from '../adapters/device-status';
+import { DeviceStatus, hasFeature } from '../adapters/device-status';
 
 /**
  * What the app currently knows about its ability to talk to the selected
@@ -57,6 +57,9 @@ export class DeviceStore {
   readonly deviceName = computed(() => this._device()?.Name ?? '');
   readonly deviceAddress = computed(() => this._device()?.Address ?? '');
   readonly isOnline = computed(() => this._connection() === 'online');
+  /** Light control, presets, buttons. ESP8266 sensor nodes lack it. */
+  readonly hasLamp = computed(() => hasFeature(this._status(), 'lamp'));
+  readonly hasAlarm = computed(() => hasFeature(this._status(), 'alarm'));
 
   /** Selecting a device resets everything we knew about the previous one. */
   setDevice(device: Device): void {

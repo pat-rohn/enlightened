@@ -16,6 +16,11 @@ export interface DeviceStatus {
   readonly upTimeSeconds: number;
   readonly freeHeap: number;
   readonly sensorId: string;
+  /**
+   * What the firmware build can do (`Features`). Undefined for firmware that
+   * does not report it, which has everything; see {@link hasFeature}.
+   */
+  readonly features?: readonly DeviceFeature[];
   readonly wifi: {
     readonly connected: boolean;
     readonly ssid: string;
@@ -29,6 +34,20 @@ export interface DeviceStatus {
   };
   readonly light: DeviceLight;
   readonly sensors: DeviceSensors;
+}
+
+/** Capabilities a firmware build may report. ESP8266 sensor nodes lack
+ * `lamp`, `alarm`, `ota` and `display`. */
+export type DeviceFeature = 'sensors' | 'leds' | 'lamp' | 'alarm' | 'ota' | 'display';
+
+/**
+ * Whether the device's firmware has `feature`. A device that reports no
+ * feature list is older firmware and has them all, and so does a device whose
+ * status has not arrived yet: hiding controls on a guess would be worse.
+ */
+export function hasFeature(status: DeviceStatus | undefined, feature: DeviceFeature): boolean {
+  const features = status?.features;
+  return features === undefined || features.includes(feature);
 }
 
 /**
@@ -101,6 +120,10 @@ export function toDeviceStatus(wire: unknown): DeviceStatus {
     upTimeSeconds: asNumber(doc['UpTimeSeconds']),
     freeHeap: asNumber(doc['FreeHeap']),
     sensorId: asString(doc['SensorID']),
+    features: Array.isArray(doc['Features'])
+      ? (doc['Features'] as unknown[]).filter(
+          (feature): feature is DeviceFeature => typeof feature === 'string')
+      : undefined,
     wifi: {
       connected: wifi['Connected'] === true,
       ssid: asString(wifi['SSID']),

@@ -1,4 +1,20 @@
 <div *ngIf="deviceSettings(); else noDevice">
+  <!-- Firmware without the lamp only shows a sensor reading on its strip. -->
+  <ion-item *ngIf="!hasLamp()" lines="none">
+    <ion-label class="wrap muted">
+      <h2>Sensor colour only</h2>
+      <p *ngIf="hasLeds()">
+        This device's strip shows its CO2 or temperature reading. Light control
+        is not part of its firmware.
+      </p>
+      <p *ngIf="!hasLeds()">
+        This device's firmware has no light control. With a strip configured it
+        shows the CO2 or temperature reading.
+      </p>
+    </ion-label>
+  </ion-item>
+
+  <ng-container *ngIf="hasLamp()">
   <!-- State before controls: what the light is doing right now. -->
   <ion-card class="state">
     <ion-card-content>
@@ -53,7 +69,7 @@
 
       <!-- The armed alarm takes the light over later, so say so once and offer
            a way out rather than leaving a warning with nothing to act on. -->
-      <div class="alarm-note" *ngIf="alarmArmed() && lightOwner() !== 'sunrise'">
+      <div class="alarm-note" *ngIf="hasAlarm() && alarmArmed() && lightOwner() !== 'sunrise'">
         <ion-note color="warning">
           <ion-icon name="alarm-outline" aria-hidden="true"></ion-icon>
           The sunrise alarm is armed, so it will take the light over when it
@@ -216,6 +232,7 @@
     <ion-note class="section-help" *ngIf="button2Target()">
       Button 2 is set to open {{ button2Target() }} instead of changing the light.
     </ion-note>
+  </ng-container>
   </ng-container>
 
   <ion-item lines="none" *ngIf="ledStatus().message">

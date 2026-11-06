@@ -41,6 +41,13 @@ Reference: [Ionic with Capacitor](https://capacitorjs.com/docs/getting-started/w
 ng serve
 ```
 
+### Test
+```bash
+npm test -- --watch=false
+npm run lint
+npm run check:protocol   # device API model vs. ../enlightened-protocol; skips if absent
+```
+
 ### Open in Android Studio
 ```bash
 npm run build && npx cap sync

@@ -12,7 +12,8 @@
     "watch": "ng build --watch --configuration development",
     "pretest": "node scripts/gen-version.js",
     "test": "ng test",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "check:protocol": "node scripts/check-protocol.mjs"
   },
   "private": true,
   "dependencies": {

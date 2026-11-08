@@ -73,6 +73,19 @@
     </ion-button>
   </div>
 
+  <ng-container *ngIf="co2Calibration !== 'none'">
+    <ion-list-header>
+      <ion-label>CO2 sensor</ion-label>
+    </ion-list-header>
+    <ion-item button [disabled]="co2Calibration !== 'ready'" (click)="confirmCo2Calibration()">
+      <ion-label>
+        <h2>Calibrate in fresh air</h2>
+        <p *ngIf="co2Calibration === 'settling'">The sensor needs two minutes of measuring first.</p>
+        <p *ngIf="co2Calibration === 'ready'">Replugging the sensor next to an open window does this too.</p>
+      </ion-label>
+    </ion-item>
+  </ng-container>
+
   <ion-list-header>
     <ion-label>About</ion-label>
   </ion-list-header>

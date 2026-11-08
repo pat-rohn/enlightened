@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@
 import { firstValueFrom } from 'rxjs';
 import { DeviceStore } from '../core/device.store';
 import { DeviceSettings } from '../settings';
+import { Co2Calibration } from '../adapters/device-status';
 import { LocalstorageService } from '../services/localstorage.service'
 import { LedcontrolService } from '../services/ledcontrol.service';
 import { AlertController } from '@ionic/angular';
@@ -66,8 +67,44 @@ export class SettingsViewComponent implements OnInit {
     } catch (err) {
       console.error(err);
     }
+    try {
+      // For the calibration below, which is live state rather than a setting.
+      await firstValueFrom(this.ledcontrolService.getStatus());
+    } catch (err) {
+      console.error(err);
+    }
     this.firmwareVersion = this.deviceStore.firmware();
     this.cdr.markForCheck();
+  }
+
+  /** The CO2 sensor's calibration, shown only on a device that can do it. */
+  get co2Calibration(): Co2Calibration {
+    return this.deviceStore.status()?.sensors.co2Calibration ?? 'none';
+  }
+
+  async confirmCo2Calibration() {
+    const alert = await this.alertController.create({
+      header: 'Calibrate the CO2 sensor?',
+      message: 'Only do this when the sensor has been in fresh air for at least '
+        + 'two minutes, for example at an open window. It will treat the air '
+        + 'around it as 420 ppm from now on, so doing this indoors makes every '
+        + 'later reading too low.',
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Calibrate', handler: () => { void this.calibrateCo2(); } },
+      ],
+    });
+    await alert.present();
+  }
+
+  async calibrateCo2() {
+    try {
+      await firstValueFrom(this.ledcontrolService.calibrateCo2());
+      this.ledcontrolService.presentToast('Calibration sent to the sensor.', 2500);
+    } catch (err) {
+      // The service has already said what went wrong.
+      console.error(err);
+    }
   }
 
   /**

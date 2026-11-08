@@ -176,6 +176,17 @@ describe('LedcontrolService', () => {
     request.flush({ Brightness: 40 });
   });
 
+  it('calibrates the CO2 sensor with POST and no reference value', () => {
+    service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });
+
+    firstValueFrom(service.calibrateCo2());
+    const request = http.expectOne('http://10.0.0.7/api/sensors/calibrate');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    request.flush({ Message: 'Calibration requested', Ppm: 420 });
+  });
+
   // A GET that presses a button is something a link preview can trigger.
   it('presses buttons and restarts with POST', () => {
     service.setDevice({ Name: 'PaddyLight', Address: '10.0.0.7' });

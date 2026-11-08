@@ -39,6 +39,10 @@ describe('toDeviceStatus', () => {
 describe('hasFeature', () => {
   it('reads the reported feature list', () => {
     const status = toDeviceStatus({ Features: ['sensors', 'leds'] });
+    expect(status.sensors.co2Calibration).toBe('none');
+    expect(toDeviceStatus({ Sensors: { Co2Calibration: 'ready' } }).sensors.co2Calibration).toBe('ready');
+    expect(toDeviceStatus({ Sensors: { Co2Calibration: 'settling' } }).sensors.co2Calibration).toBe('settling');
+    expect(toDeviceStatus({ Sensors: { Co2Calibration: 'odd' } }).sensors.co2Calibration).toBe('none');
 
     expect(status.features).toEqual(['sensors', 'leds']);
     expect(hasFeature(status, 'leds')).toBeTrue();

@@ -74,10 +74,15 @@ export interface SensorReading {
   readonly unit: string;
 }
 
+/** `none` also covers older firmware, which does not report this. */
+export type Co2Calibration = 'none' | 'settling' | 'ready';
+
 export interface DeviceSensors {
   /** Age of the cached readings, or undefined when nothing has been measured. */
   readonly ageSeconds?: number;
   readonly values: readonly SensorReading[];
+  /** Whether the device's CO2 sensor can be calibrated now. */
+  readonly co2Calibration: Co2Calibration;
 }
 
 export interface DeviceClock {
@@ -155,11 +160,16 @@ export function toDeviceStatus(wire: unknown): DeviceStatus {
         ? (sensors['Values'] as unknown[]).reduce<SensorReading[]>(
             (kept, wire) => kept.concat(toReading(wire)), [])
         : [],
+      co2Calibration: asCo2Calibration(sensors['Co2Calibration']),
     },
   };
 }
 
 const OWNERS = ['manual', 'sunrise', 'mqtt', 'button', 'sensor'] as const;
+
+function asCo2Calibration(value: unknown): Co2Calibration {
+  return value === 'settling' || value === 'ready' ? value : 'none';
+}
 
 function asOwner(value: unknown): DeviceLight['owner'] {
   return (OWNERS as readonly string[]).includes(value as string)

@@ -22,7 +22,7 @@ export function deviceStatus(overrides: Partial<DeviceStatus> = {}): DeviceStatu
       hasStrip: true, red: 128, green: 64, blue: 24,
       brightness: 50, mode: 1, owner: 'manual',
     },
-    sensors: { ageSeconds: undefined, values: [] },
+    sensors: { ageSeconds: undefined, values: [], co2Calibration: 'none' },
     ...overrides,
   };
 }

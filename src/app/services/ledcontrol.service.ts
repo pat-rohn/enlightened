@@ -164,6 +164,17 @@ export class LedcontrolService {
       { writes: true });
   }
 
+  /**
+   * Tells the CO2 sensor that the air around it is fresh (about 420 ppm). The
+   * sensor keeps this, so a caller should ask first.
+   */
+  calibrateCo2(): Observable<unknown> {
+    return this.track('Calibrate CO2 sensor',
+      this.http.post(this.url('/api/sensors/calibrate'), null,
+                     this.requestOptions()).pipe(timeout(3000)),
+      { writes: true });
+  }
+
   restartDevice(): Observable<unknown> {
     // A restart kills the request mid-flight by design, so a failure here is
     // not evidence the device is unreachable -- do not let it set that status.

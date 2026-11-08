@@ -20,7 +20,7 @@ describe('SettingsViewComponent', () => {
   beforeEach(() => {
     ledSvc = jasmine.createSpyObj<LedcontrolService>('LedcontrolService', [
       'getDeviceSettings', 'applyDeviceSettings', 'restartDevice', 'setDevice',
-      'presentToast',
+      'presentToast', 'getStatus', 'calibrateCo2',
     ]);
     ledSvc.getDeviceSettings.and.returnValue(of({ SensorID: 'test' } as any));
 
@@ -155,6 +155,25 @@ describe('SettingsViewComponent', () => {
 
   // Changing a light preset takes effect immediately, and the old code still
   // prompted for a reboot afterwards.
+  it('asks before calibrating the CO2 sensor', async () => {
+    const present = jasmine.createSpy('present');
+    let handler: () => void = () => undefined;
+    alertCtrl.create.and.callFake(async (options: any) => {
+      handler = options.buttons[1].handler;
+      return { present } as any;
+    });
+    ledSvc.calibrateCo2.and.returnValue(of({}));
+
+    await component.confirmCo2Calibration();
+    expect(present).toHaveBeenCalled();
+    expect(ledSvc.calibrateCo2).not.toHaveBeenCalled();
+
+    handler();
+    await fixture.whenStable();
+    expect(ledSvc.calibrateCo2).toHaveBeenCalledTimes(1);
+    expect(ledSvc.presentToast).toHaveBeenCalled();
+  });
+
   it('does not offer a restart for a change the device applied live', async () => {
     component.deviceConfig = { ServerAddress: 'http://example.com' } as unknown as DeviceSettings;
     ledSvc.applyDeviceSettings.and.returnValue(of({ RestartRequired: false } as any));

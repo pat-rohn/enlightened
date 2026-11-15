@@ -147,6 +147,15 @@ export const FIELD_GROUPS: readonly FieldGroup[] = [
       { key: 'AnalogSensorPin1', label: 'Analog sensor pin 2', type: 'number', advanced: true },
       { key: 'WindSensorPin', label: 'Wind sensor pin', type: 'number', advanced: true },
       { key: 'RainfallSensorPin', label: 'Rain sensor pin', type: 'number', advanced: true },
+      {
+        key: 'RainMmPerClick',
+        label: 'Rain per click',
+        type: 'number',
+        unit: 'mm',
+        help: 'Rain for one tip of the gauge\'s bucket. 0.165 for the enlightened gauge.',
+        advanced: true,
+        showWhen: { field: 'RainfallSensorPin', greaterThan: -1 },
+      },
     ],
   },
   {

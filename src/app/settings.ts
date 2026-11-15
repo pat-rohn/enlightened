@@ -66,6 +66,7 @@ export interface DeviceSettings {
   AnalogSensorPin1: number;
   WindSensorPin: number;
   RainfallSensorPin: number;
+  RainMmPerClick: number;
   LEDPin: number;
   OneWirePin: number;
   Button1: number;

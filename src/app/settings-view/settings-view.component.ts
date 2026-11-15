@@ -341,7 +341,7 @@ export class SettingsViewComponent implements OnInit {
     const alert = await this.alertController.create({
       header: 'Reset Wi-Fi?',
       message: 'The device will forget your network and open its own instead, named '
-        + `"${DEFAULT_WIFI_SSID}" with the password "${DEFAULT_WIFI_PASSWORD}". `
+        + `after the device ("${this.deviceConfig?.SensorID || 'EnlightenedDevice'}") with the password "${DEFAULT_WIFI_PASSWORD}". `
         + 'You will need to join that network to set it up again.',
       buttons: [
         { text: 'Keep current Wi-Fi', role: 'cancel' },

@@ -37,7 +37,7 @@ export interface InventoryEntry {
  * device gets the full treatment.
  *
  * Devices are keyed by address, not by name. Name is the firmware's `SensorID`,
- * which defaults to `Test1` and which two devices can easily share — matching
+ * which older firmware defaulted to `Test1` and which two devices can share — matching
  * on it made two such devices collide and lost a device's stored token when it
  * was renamed.
  */

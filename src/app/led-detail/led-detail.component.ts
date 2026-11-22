@@ -188,11 +188,17 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     return this.deviceSettings()?.[preset.key] != null;
   }
 
-  /** Loads a preset's colour so it can be seen on the strip before editing. */
+  /**
+   * Loads a preset's colour so it can be seen on the strip before editing. At
+   * full brightness, as the physical button plays it: the stored colour
+   * already holds the brightness.
+   */
   previewPreset(preset: ButtonPreset): void {
     const light = this.deviceSettings()?.[preset.key];
     if (light == null) return;
-    this.ledStatus.update((s) => ({ ...s, red: light.Red, green: light.Green, blue: light.Blue }));
+    this.ledStatus.update((s) => ({
+      ...s, red: light.Red, green: light.Green, blue: light.Blue, brightness: 100,
+    }));
     this.onSave();
   }
 
@@ -341,13 +347,18 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     return { Red: lvl.Red, Green: lvl.Green, Blue: lvl.Blue };
   }
 
-  // Copies the current colour into the given level and returns the updated
-  // settings (or undefined if none are loaded yet).
+  // Copies the colour lit now into the given level and returns the updated
+  // settings (or undefined if none are loaded yet). The physical button plays
+  // a preset at full brightness, so the brightness goes into the colour --
+  // truncated like the firmware does -- or a preset stored at 50% would come
+  // back twice as bright.
   private writeLevelColors(id: Level): DeviceSettings | undefined {
     const ds = this.deviceSettings();
     if (ds == null) return undefined;
     const s = this.ledStatus();
-    const light: Light = { Red: s.red, Green: s.green, Blue: s.blue };
+    const scale = s.brightness / 100;
+    const lit = (channel: number): number => Math.floor(channel * scale);
+    const light: Light = { Red: lit(s.red), Green: lit(s.green), Blue: lit(s.blue) };
     const next: DeviceSettings = {
       ...ds,
       LightLow: id === Level.First ? light : ds.LightLow,

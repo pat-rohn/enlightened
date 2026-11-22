@@ -107,6 +107,10 @@
         [pin]="true"
       >
         <ion-icon slot="start" name="contrast-outline" aria-hidden="true"></ion-icon>
+        <ion-button slot="start" class="step" fill="clear" size="small"
+          aria-label="Brightness down by one" (click)="nudge('brightness', -1)">−</ion-button>
+        <ion-button slot="end" class="step" fill="clear" size="small"
+          aria-label="Brightness up by one" (click)="nudge('brightness', 1)">+</ion-button>
         <ion-note slot="end">{{ ledStatus().brightness }}%</ion-note>
       </ion-range>
     </ion-item>
@@ -126,6 +130,10 @@
         [pin]="true"
       >
         <ion-label slot="start" class="channel">Red</ion-label>
+        <ion-button slot="start" class="step" fill="clear" size="small"
+          aria-label="Red down by one" (click)="nudge('red', -1)">−</ion-button>
+        <ion-button slot="end" class="step" fill="clear" size="small"
+          aria-label="Red up by one" (click)="nudge('red', 1)">+</ion-button>
         <ion-note slot="end">{{ ledStatus().red }}</ion-note>
       </ion-range>
     </ion-item>
@@ -141,6 +149,10 @@
         [pin]="true"
       >
         <ion-label slot="start" class="channel">Green</ion-label>
+        <ion-button slot="start" class="step" fill="clear" size="small"
+          aria-label="Green down by one" (click)="nudge('green', -1)">−</ion-button>
+        <ion-button slot="end" class="step" fill="clear" size="small"
+          aria-label="Green up by one" (click)="nudge('green', 1)">+</ion-button>
         <ion-note slot="end">{{ ledStatus().green }}</ion-note>
       </ion-range>
     </ion-item>
@@ -156,6 +168,10 @@
         [pin]="true"
       >
         <ion-label slot="start" class="channel">Blue</ion-label>
+        <ion-button slot="start" class="step" fill="clear" size="small"
+          aria-label="Blue down by one" (click)="nudge('blue', -1)">−</ion-button>
+        <ion-button slot="end" class="step" fill="clear" size="small"
+          aria-label="Blue up by one" (click)="nudge('blue', 1)">+</ion-button>
         <ion-note slot="end">{{ ledStatus().blue }}</ion-note>
       </ion-range>
     </ion-item>

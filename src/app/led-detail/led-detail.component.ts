@@ -168,6 +168,15 @@ export class LedDetailComponent implements OnInit, OnDestroy {
     this.onSave();
   }
 
+  /** One step up or down; hitting an exact value by dragging is fiddly. */
+  nudge(channel: ColorChannel, delta: number): void {
+    const max = channel === 'brightness' ? 100 : 255;
+    this.ledStatus.update((s) => ({
+      ...s, [channel]: Math.min(max, Math.max(0, s[channel] + delta)),
+    }));
+    this.onSave();
+  }
+
   // --- Mode -----------------------------------------------------------------
   onSelectChange(value: LabeledLedMode): void {
     this.ledStatus.update((s) => ({ ...s, mode: value }));

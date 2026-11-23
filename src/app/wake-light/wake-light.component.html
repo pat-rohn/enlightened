@@ -1,0 +1,113 @@
+<ng-container *ngIf="hasLamp() && settings() as wake">
+  <ion-list-header>
+    <ion-label>Wake light</ion-label>
+  </ion-list-header>
+
+  <ion-card class="summary">
+    <ion-card-content>
+      <h2>OK-to-wake light</h2>
+      <p *ngIf="liveText()">{{ liveText() }}</p>
+      <p class="detail-text">
+        The last LEDs of the strip show red, orange or green by the time of day,
+        whatever the rest of the light does.
+      </p>
+      <ion-item lines="none" class="flush">
+        <ion-input
+          type="number"
+          label="LEDs at the end of the strip (0 = off)"
+          labelPlacement="stacked"
+          inputmode="numeric"
+          min="0"
+          [max]="stripLeds()"
+          ngDefaultControl
+          [value]="wake.Leds"
+          (ionChange)="onLedsChange($event.detail.value)"
+        ></ion-input>
+      </ion-item>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-list-header>
+    <ion-label>Schedule, every day</ion-label>
+  </ion-list-header>
+  <ion-note class="detail">
+    From each time on. A fade ends at its time, so the full colour means what it says.
+  </ion-note>
+
+  <ion-item *ngFor="let entry of wake.Schedule; let i = index">
+    <ion-input
+      type="time"
+      aria-label="From"
+      class="time"
+      ngDefaultControl
+      [value]="entry.At"
+      (ionChange)="onTimeChange(i, $event.detail.value)"
+    ></ion-input>
+    <ion-select
+      aria-label="Colour"
+      interface="popover"
+      [value]="entry.State"
+      (ionChange)="onStateChange(i, $event.detail.value)"
+    >
+      <ion-select-option *ngFor="let state of states" [value]="state">{{ state }}</ion-select-option>
+    </ion-select>
+    <ion-input
+      type="number"
+      aria-label="Fade in minutes"
+      class="fade"
+      inputmode="numeric"
+      min="0"
+      max="120"
+      ngDefaultControl
+      [value]="entry.FadeMinutes ?? 0"
+      (ionChange)="onFadeChange(i, $event.detail.value)"
+    ><div slot="end" class="unit">min fade</div></ion-input>
+    <ion-button slot="end" fill="clear" color="medium" aria-label="Remove" (click)="remove(i)">
+      <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+    </ion-button>
+  </ion-item>
+
+  <ion-note class="warning" color="danger" *ngIf="duplicates().length > 0">
+    Two entries at {{ duplicates().join(', ') }}. Change one of them.
+  </ion-note>
+
+  <div class="presets">
+    <ion-button size="small" fill="clear" [disabled]="!canAdd()" (click)="add()">
+      <ion-icon slot="start" name="add-outline"></ion-icon>
+      Add a time
+    </ion-button>
+  </div>
+
+  <ion-list-header>
+    <ion-label>Colours</ion-label>
+  </ion-list-header>
+  <ion-note class="detail">Keep them dim: a few steps of 255 are bright enough in a dark room.</ion-note>
+
+  <ion-item *ngFor="let colour of colours">
+    <span slot="start" class="swatch" [style.background]="swatch(wake[colour.key])"></span>
+    <ion-label class="colour-label">{{ colour.label }}</ion-label>
+    <ion-input
+      *ngFor="let channel of channels"
+      type="number"
+      class="channel"
+      inputmode="numeric"
+      min="0"
+      max="255"
+      [attr.aria-label]="colour.key + ' ' + channel"
+      ngDefaultControl
+      [value]="wake[colour.key][channel]"
+      (ionChange)="onChannelChange(colour.key, channel, $event.detail.value)"
+    ></ion-input>
+  </ion-item>
+
+  <div class="action-bar">
+    <ion-button [disabled]="!canSave()" (click)="onSave()">
+      <ion-spinner *ngIf="status() === 'saving'" slot="start" name="dots"></ion-spinner>
+      <ion-icon *ngIf="status() !== 'saving'" slot="start" name="save"></ion-icon>
+      {{ dirty() ? 'Save wake light' : 'Saved' }}
+    </ion-button>
+    <ion-button *ngIf="dirty()" fill="clear" [disabled]="busy()" (click)="revert()">
+      Discard changes
+    </ion-button>
+  </div>
+</ng-container>

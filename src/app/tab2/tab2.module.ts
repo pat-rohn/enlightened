@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Tab2Page } from './tab2.page';
 import { AlarmModule } from '../alarm/alarm.module'
+import { WakeLightModule } from '../wake-light/wake-light.module';
 
 import { Tab2PageRoutingModule } from './tab2-routing.module';
 import { CoreModule } from '../core/core.module';
@@ -15,6 +16,7 @@ import { CoreModule } from '../core/core.module';
     CommonModule,
     FormsModule,
     AlarmModule,
+    WakeLightModule,
     Tab2PageRoutingModule
   ],
   declarations: [Tab2Page]

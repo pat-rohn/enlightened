@@ -5,11 +5,13 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  <ion-refresher slot="fixed" (ionRefresh)="alarm.handleRefresh($event)">
+  <ion-refresher slot="fixed" (ionRefresh)="alarm.handleRefresh($event); wakeLight?.onRefresh()">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <app-device-status (retry)="alarm.onRefresh()"></app-device-status>
+  <app-device-status (retry)="alarm.onRefresh(); wakeLight?.onRefresh()"></app-device-status>
 
   <app-alarm #alarm></app-alarm>
+
+  <app-wake-light></app-wake-light>
 </ion-content>

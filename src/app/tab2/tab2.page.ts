@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { ViewWillEnter } from '@ionic/angular';
 import { AlarmComponent } from '../alarm/alarm.component';
+import { WakeLightComponent } from '../wake-light/wake-light.component';
 
 @Component({
   standalone: false,
@@ -11,6 +12,7 @@ import { AlarmComponent } from '../alarm/alarm.component';
 })
 export class Tab2Page implements ViewWillEnter {
   @ViewChild(AlarmComponent) private alarm?: AlarmComponent;
+  @ViewChild(WakeLightComponent) wakeLight?: WakeLightComponent;
   private firstEnter = true;
 
   // Ionic caches tab pages, so ngOnInit only runs once. Refresh on every
@@ -21,5 +23,6 @@ export class Tab2Page implements ViewWillEnter {
       return;
     }
     this.alarm?.onRefresh();
+    this.wakeLight?.onRefresh();
   }
 }

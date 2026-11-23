@@ -40,6 +40,26 @@ export interface SunriseSettings {
   Sunday: DaySetting;
 }
 
+export type WakeState = 'off' | 'red' | 'orange' | 'green';
+
+export interface WakeSwitch {
+  /** "HH:MM": from this time on, every day. */
+  At: string;
+  State: WakeState;
+  /** The fade from the previous state ends at `At`. */
+  FadeMinutes?: number;
+}
+
+/** OK-to-wake light on the last `Leds` pixels of the strip. */
+export interface WakeLightSettings {
+  /** 0 turns it off. */
+  Leds: number;
+  Red: Light;
+  Orange: Light;
+  Green: Light;
+  /** A write replaces the whole list. At most 8, times must differ. */
+  Schedule: WakeSwitch[];
+}
 
 export interface DeviceSettings {
   /**
@@ -103,4 +123,6 @@ export interface DeviceSettings {
   DisplayNightFrom?: string;
   DisplayNightTo?: string;
   DisplaySunrise?: boolean;
+  /** Absent on firmware without the wake light. */
+  WakeLight?: WakeLightSettings;
 }

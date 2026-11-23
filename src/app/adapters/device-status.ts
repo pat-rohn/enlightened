@@ -34,6 +34,27 @@ export interface DeviceStatus {
   };
   readonly light: DeviceLight;
   readonly sensors: DeviceSensors;
+  /** Undefined on firmware without the wake light. */
+  readonly wakeLight?: DeviceWakeLight;
+}
+
+/** What the wake light shows now. `no-clock` shows red. */
+export type WakeLightStatus = 'disabled' | 'no-clock' | 'off' | 'red' | 'orange' | 'green';
+
+export interface DeviceWakeLight {
+  readonly state: WakeLightStatus;
+  /** Moving towards the next state in the schedule. */
+  readonly fading: boolean;
+}
+
+const WAKE_STATUSES: readonly WakeLightStatus[] =
+  ['disabled', 'no-clock', 'off', 'red', 'orange', 'green'];
+
+function toWakeLight(wire: unknown): DeviceWakeLight | undefined {
+  if (wire == null || typeof wire !== 'object') return undefined;
+  const doc = wire as Record<string, unknown>;
+  const state = WAKE_STATUSES.find((candidate) => candidate === doc['State']);
+  return state === undefined ? undefined : { state, fading: doc['Fading'] === true };
 }
 
 /** Capabilities a firmware build may report. ESP8266 sensor nodes lack
@@ -162,6 +183,7 @@ export function toDeviceStatus(wire: unknown): DeviceStatus {
         : [],
       co2Calibration: asCo2Calibration(sensors['Co2Calibration']),
     },
+    wakeLight: toWakeLight(doc['WakeLight']),
   };
 }
 

@@ -42,3 +42,7 @@ typings/cordova-typings.d.ts
 # Auto-generated build stamp
 /src/environments/version.ts
 .github/skills/workspace-projects/SKILL.md
+
+# machine-specific build steps, never commit
+build.local.sh
+build-apk.sh

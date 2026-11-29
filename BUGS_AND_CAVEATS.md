@@ -110,19 +110,11 @@ refreshers up into tab2/tab3 pages the same way.
 
 ---
 
-### 10.13 build-apk.sh always copies the *debug* APK to a personal share ⚠️ Open
+### 10.13 build-apk.sh copied the APK to a personal share ✅ Resolved
 
-**File:** [build-apk.sh:38](build-apk.sh#L38)
-
-```bash
-cp /home/schusti/workspace/enlighted/android/app/build/outputs/apk/debug/* /home/schusti/NextcloudFrick/Shared/
-```
-
-Inside the success branch this unconditionally copies the **debug** output directory —
-even for `./build-apk.sh release` (where it ships a stale debug APK, or errors under
-`set -e` if no debug build exists). It also hardcodes an absolute personal Nextcloud
-path into a repo script. Use `"$APK_DIR"`/`"$APK"` and make the copy destination an
-opt-in environment variable.
+The local build script copied the debug APK into a personal share folder, also for
+release builds. build-apk.sh is no longer tracked; build.sh calls an untracked,
+gitignored build.local.sh for machine-specific steps like this copy.
 
 ---
 

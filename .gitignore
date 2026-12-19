@@ -41,3 +41,6 @@ typings/cordova-typings.d.ts
 
 # Auto-generated build stamp
 /src/environments/version.ts
+
+# Local APK build script with machine-specific paths
+/build-apk.sh

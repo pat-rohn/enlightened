@@ -6,10 +6,12 @@ import { Tab1Page } from './tab1.page';
 import { LedDetailComponentModule } from '../led-detail/led-detail.module'
 
 import { Tab1PageRoutingModule } from './tab1-routing.module';
+import { CoreModule } from '../core/core.module';
 
 @NgModule({
   imports: [
     IonicModule,
+    CoreModule,
     CommonModule,
     FormsModule,
     LedDetailComponentModule,

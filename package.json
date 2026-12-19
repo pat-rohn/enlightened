@@ -12,17 +12,15 @@
     "watch": "ng build --watch --configuration development",
     "pretest": "node scripts/gen-version.js",
     "test": "ng test",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "check:protocol": "node scripts/check-protocol.mjs"
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^22.0.0",
-    "@angular/cdk": "^22.0.0",
     "@angular/common": "^22.0.0",
     "@angular/compiler": "^22.0.0",
     "@angular/core": "^22.0.0",
     "@angular/forms": "^22.0.0",
-    "@angular/material": "^22.0.0",
     "@angular/platform-browser": "^22.0.0",
     "@angular/platform-browser-dynamic": "^22.0.0",
     "@angular/router": "^22.0.0",

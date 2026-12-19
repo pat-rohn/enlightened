@@ -43,17 +43,10 @@ if [ -f "$APK" ]; then
   echo "APK file:            $(cd "$APK_DIR" && pwd)/app-$VARIANT.apk"
   echo "Install on a connected device with:"
   echo "  \$ANDROID_HOME/platform-tools/adb install -r $APK"
-  # Drop a copy in the shared folder for transfer to the device. The .zip
-  # extension is deliberate -- Nextcloud will not hand out a bare .apk -- so
-  # rename it back to .apk on the device before installing. Override the
-  # destination with SHARE_DIR=... ./build.sh
-  SHARE_DIR="${SHARE_DIR:-$HOME/Nextcloud/Shared}"
-  if [ -d "$SHARE_DIR" ]; then
-    cp "$APK" "$SHARE_DIR/enlightened.zip" 
-    cp "$APK" "$SHARE_DIR/enlightened.apk"
-    echo "Shared copy:         $SHARE_DIR/enlightened.zip (rename to .apk on the device)"
-  else
-    echo "Note: share dir '$SHARE_DIR' does not exist; skipping copy." >&2
+  # Machine-specific steps (e.g. copying the APK somewhere) go in an
+  # untracked build.local.sh next to this script; it gets $APK.
+  if [ -f "$(dirname "$0")/build.local.sh" ]; then
+    APK="$APK" sh "$(dirname "$0")/build.local.sh"
   fi
 else
   echo "Build finished but expected APK not found at $APK" >&2

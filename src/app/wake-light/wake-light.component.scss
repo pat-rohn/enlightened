@@ -1,0 +1,73 @@
+.summary {
+  margin: 12px;
+
+  h2 {
+    font-weight: 600;
+  }
+
+  .detail-text {
+    margin-top: 6px;
+    font-size: 0.85rem;
+  }
+
+  .flush {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+  }
+}
+
+.detail {
+  display: block;
+  padding: 4px 16px 8px;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.warning {
+  display: block;
+  padding: 8px 16px 0;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.time {
+  max-width: 7.5em;
+}
+
+ion-select {
+  min-width: 6em;
+}
+
+.fade {
+  max-width: 7.5em;
+  margin-left: 8px;
+}
+
+.unit {
+  font-size: 0.8rem;
+  color: var(--ion-color-medium);
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--ion-color-step-250, #ccc);
+}
+
+.colour-label {
+  white-space: normal;
+  font-size: 0.85rem;
+}
+
+.channel {
+  max-width: 3.6em;
+  text-align: right;
+}

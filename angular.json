@@ -36,7 +36,6 @@
               }
             ],
             "styles": [
-              "@angular/material/prebuilt-themes/deeppurple-amber.css",
               "src/theme/variables.scss",
               "src/global.scss"
             ],
@@ -118,7 +117,6 @@
               }
             ],
             "styles": [
-              "@angular/material/prebuilt-themes/deeppurple-amber.css",
               "src/theme/variables.scss",
               "src/global.scss"
             ],

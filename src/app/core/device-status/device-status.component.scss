@@ -1,0 +1,42 @@
+.device-status {
+  --padding-top: 6px;
+  --padding-bottom: 6px;
+
+  h2 {
+    font-weight: 600;
+  }
+
+  .state {
+    font-weight: 600;
+  }
+
+  .state--online {
+    color: var(--ion-color-success);
+  }
+
+  .state--unreachable {
+    color: var(--ion-color-danger);
+  }
+
+  .state--unauthorized {
+    color: var(--ion-color-warning-shade);
+  }
+
+  .hint {
+    white-space: normal;
+  }
+}
+
+.sensors {
+  --min-height: 32px;
+  font-size: 0.82rem;
+
+  .reading + .reading {
+    margin-inline-start: 14px;
+  }
+}
+
+// Stale readings stay visible but stop looking authoritative.
+.sensors--stale {
+  opacity: 0.55;
+}

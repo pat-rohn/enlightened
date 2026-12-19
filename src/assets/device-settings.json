@@ -7,6 +7,7 @@
   "DhtPin": -1,
   "WindSensorPin": -1,
   "RainfallSensorPin": -1,
+  "RainMmPerClick": 0.165,
   "LEDPin": 0,
   "Button1": 2,
   "Button2": -1,

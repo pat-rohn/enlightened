@@ -24,3 +24,20 @@
 @import "@ionic/angular/css/text-alignment.css";
 @import "@ionic/angular/css/text-transformation.css";
 @import "@ionic/angular/css/flex-utils.css";
+
+/* The action row that ends a form.
+ *
+ * Replaces the former `margin-left: 50%` bare-icon hack in the settings and
+ * sunrise stylesheets: real buttons with labels, real hit targets, and room
+ * for a busy spinner in the button that is actually working. */
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+
+  ion-button {
+    flex: 1 1 12rem;
+    margin: 0;
+  }
+}
